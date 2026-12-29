@@ -40,6 +40,12 @@ Las campañas antiguas en curso conservan sus 15 oleadas. Si quieres jugar las 3
 
 ## Piezas
 
+En **? → Piezas** puedes tocar las tres versiones de cada miniatura y comparar su daño y el coste de pasar al siguiente nivel sin gastar oro. La guía incluye el efecto de tus reliquias. En el tablero, la ficha también tiene en cuenta las sinergias de la pieza seleccionada.
+
+Las piezas empiezan en marfil. En el segundo nivel ganan una armadura de color y en el tercero, adornos dorados. La torre se corona con un zafiro, el alfil lleva una mitra de jade, el caballo luce un penacho y la dama remata su corona con un rubí. La casilla y el patrón de ataque se mantienen.
+
+![Torre, alfil, caballo y dama. De arriba abajo, niveles 1, 2 y 3.](docs/niveles.webp)
+
 | Carta | Oro | Alcance | Efecto |
 | --- | ---: | --- | --- |
 | Torre | 80 | Fila y columna | Atraviesa hasta tres enemigos en la misma dirección. El segundo y el tercero reciben el 58 % del daño. |
@@ -78,7 +84,7 @@ Dos piezas diferentes que se tocan por un lado o una esquina activan un vínculo
 | Z | Deshacer durante la preparación |
 | Esc | Cancelar la acción, cerrar el menú o pausar |
 
-En Pausa puedes ajustar música, efectos y ambiente por separado. El altavoz silencia la mezcla completa y conserva los niveles.
+En Pausa puedes ajustar música, efectos y ambiente por separado. El altavoz silencia la mezcla completa y conserva los niveles. El control de efectos regula también el aviso de mejora de pieza y la recompensa al elegir una reliquia.
 
 La defensa se guarda localmente al prepararla. Recargar durante un combate vuelve al inicio de esa oleada. Si el navegador bloquea el almacenamiento local, puedes seguir jugando y la partida solo dura hasta cerrar la pestaña. El archivo local, GitHub Pages y el sitio principal guardan progresos por separado.
 
@@ -100,6 +106,7 @@ Se necesita Node.js reciente con npm para recompilar. Desde esta carpeta, ejecut
 - `node tests/browser.mjs` prueba el archivo compilado en Chromium con Playwright. Admite `--mobile` para la interacción táctil, `--webkit` para WebKit y `--final` para arrancar justo antes del último asalto. Requiere los navegadores correspondientes de Playwright.
 - `node tests/daily-browser.mjs` prueba el reto de una fecha fija y comprueba el regreso a la campaña. `node tests/popover-browser.mjs` comprueba la colocación de la ficha en las 43 casillas libres del bosque con ocho tamaños de pantalla.
 - `node tests/selection-browser.mjs` comprueba los clics sobre piezas que se solapan en los tres mapas. `node tests/backups-browser.mjs` descarga una partida y prueba su recuperación en un segundo navegador aislado. Ambos admiten `--webkit`.
+- `node tests/levels-browser.mjs` prueba las doce miniaturas, los costes, las mejoras, el movimiento y la recarga. `node tests/rewards-browser.mjs` verifica los sonidos de recompensa en un contexto de audio desconectado. Todas las pruebas de navegador se ejecutan sin salida de sonido.
 - [src/game.js](src/game.js) concentra el equilibrio, las rutas, los enemigos, los ataques y la economía.
 - [src/models.js](src/models.js), [src/board.js](src/board.js) y [src/scene.js](src/scene.js) contienen los modelos y las animaciones. En WebGL por software se conserva una capa prerenderizada del tablero.
 - [src/main.js](src/main.js), [src/ui.js](src/ui.js) y [src/ui.css](src/ui.css) gestionan los controles y la interfaz.

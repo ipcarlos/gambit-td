@@ -524,3 +524,158 @@ button.piece-result:focus-visible {
   padding: 4px;
   margin: 0 6px 5px;
 }
+
+/* Three working miniatures for each entry, photographed from the same
+   models as the battlefield. Choosing a rank does not spend any gold. */
+#modal .book-page .rank-card {
+  display: grid;
+  grid-template-columns: 80px 1fr auto;
+  gap: 15px;
+  min-height: 128px;
+  padding: 12px 12px;
+}
+#modal .rank-card .diagram {
+  width: 100%;
+  align-self: center;
+}
+.rank-price > span {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.rank-price small {
+  font: 650 13px var(--copy);
+  color: #825432;
+}
+.rank-price .cost {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font: 400 18px var(--label);
+}
+.rank-track {
+  display: grid;
+  grid-template-columns: repeat(3, 60px);
+  align-items: center;
+  gap: 6px;
+}
+.rank-track button {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  height: 82px;
+  border-radius: 14px;
+  background: linear-gradient(180deg, #fae5bd, #ecbd83);
+  border: 2px solid #d59857;
+  box-shadow:
+    inset 0 2px 0 #fff8,
+    0 2px #c38956;
+  color: #6f3a12;
+  gap: 1px;
+  transition:
+    transform 150ms,
+    border-color 160ms;
+}
+.rank-track button[aria-pressed='true'] {
+  border-color: #3e233b;
+  background: radial-gradient(ellipse at 42% 34%, var(--ice) 2%, var(--paint) 54%, var(--edge));
+  box-shadow:
+    inset 0 2px 1px #fff9,
+    inset 0 -4px 0 var(--edge),
+    0 3px #412547;
+  transform: translateY(-3px);
+}
+.rank-track button:focus-visible {
+  outline-color: var(--edge);
+}
+.rank-track button:not([aria-pressed='true']):hover {
+  transform: translateY(-2px);
+  border-color: #9c572c;
+}
+#modal .rank-track .portrait {
+  height: 55px;
+  width: 47px;
+  margin: -2px 0 0;
+  filter: drop-shadow(0 2px 1px #46212485);
+}
+.rank-track span {
+  line-height: 1;
+  font: 400 16px/1 var(--label);
+}
+.rank-track span small {
+  display: none;
+}
+.rank-track button[aria-pressed='true'] span {
+  paint-order: stroke fill;
+  -webkit-text-stroke: 3px #321632;
+  color: #fff9cf;
+  text-shadow: 0 2px #2c1036;
+}
+@media (max-width: 680px) {
+  #modal .book-page .rank-card {
+    grid-template-columns: 68px 1fr;
+    column-gap: 12px;
+    row-gap: 11px;
+    padding: 11px;
+  }
+  .rank-track {
+    grid-column: 1/-1;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 7px;
+  }
+  .rank-track button {
+    height: 55px;
+    flex-flow: row;
+    border-radius: 12px;
+    gap: 4px;
+  }
+  #modal .rank-track .portrait {
+    height: 48px;
+    width: 39px;
+  }
+  .rank-track span {
+    font-size: 15px;
+  }
+  .rank-track span small {
+    display: inline;
+    font-size: 14px;
+  }
+}
+@media (max-width: 400px) {
+  #modal .book-page .rank-card {
+    grid-template-columns: 55px 1fr;
+    column-gap: 9px;
+    padding: 10px 8px;
+  }
+  .rank-track button {
+    height: 50px;
+    gap: 3px;
+  }
+  #modal .rank-track .portrait {
+    height: 43px;
+    width: 33px;
+  }
+  .rank-track span small {
+    font-size: 13px;
+  }
+}
+@media (max-width: 365px) {
+  .rank-track span small {
+    display: none;
+  }
+  .rank-price small {
+    font-size: 12px;
+  }
+  #modal .book-page .rank-card .pc-stats {
+    font-size: 13px;
+    gap: 5px;
+  }
+  #modal .book-page .rank-card h3 {
+    font-size: 18px;
+  }
+  #modal .book-page .rank-card .cost {
+    font-size: 16px;
+  }
+}

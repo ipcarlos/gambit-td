@@ -51,7 +51,7 @@ function battleLog(g, portrait, icon) {
         enabled = !!t && g.phase === 'build';
       const tag = enabled ? 'button' : 'div';
       return `<${tag} ${enabled ? 'data-inspect="' + r.id + '" title="Seleccionar en el tablero"' : ''} class="piece-result">
-   ${portrait(r.type)}
+   ${portrait(r.type, t?.level)}
    <span class="log-identity"><b>${TYPES[r.type].name} · ${label(r.x, r.y)}</b>
     <small>${!t ? 'Vendida' : t.x !== r.x || t.y !== r.y ? 'Ahora en ' + label(t.x, t.y) : r.hits ? r.hits + (r.hits === 1 ? ' impacto' : ' impactos') : 'Sin impactos'}</small>
    </span>
@@ -69,6 +69,27 @@ function battleLog(g, portrait, icon) {
   <small>${live ? 'Solo cuenta la vida que quitó cada golpe.' : 'Elige una pieza para verla en el tablero. Solo cuenta el daño efectivo.'}</small></details>`;
 }
 export const isBook = (name) => Object.hasOwn(tabs, name);
+const ranks = [1, 2, 3];
+function rankInfo(g, type, level, price, statBar) {
+  const cost = level === 1 ? TYPES[type].cost : g.cost({ type, level: level - 1 });
+  const stat = g.stats({ type, level });
+  const visible = level === 1 ? '' : 'hidden';
+  return {
+    amount: `<span data-compare="${level}" ${visible}>${level === 1 ? '' : '<small>Mejora</small>'}${price(cost)}</span>`,
+    stats: `<div data-compare="${level}" ${visible}>${statBar(stat.damage, stat.delay)}</div>`,
+    title: `${TYPES[type].name} de nivel ${level}. ${stat.damage} de daño. ${level === 1 ? 'Compra' : 'Mejora'} por ${cost} de oro.`,
+  };
+}
+export function compareRank(button) {
+  const level = button.dataset.rank,
+    card = button.closest('.rank-card');
+  if (!card || button.getAttribute('aria-pressed') === 'true') return;
+  for (const node of card.querySelectorAll('[data-compare]')) node.hidden = node.dataset.compare !== level;
+  for (const node of card.querySelectorAll('[data-rank]'))
+    node.setAttribute('aria-pressed', String(node === button));
+  card.querySelector('.diagram .portrait').replaceWith(button.querySelector('.portrait').cloneNode(true));
+  return card;
+}
 export function handbook(g, mode, record, { icon, diagram, portrait, relicIcon, price, close, statBar }) {
   const nav = `<div class="book-cover">${close}
  <h2 id="modal-heading">${names[mode]}</h2>
@@ -101,12 +122,20 @@ export function handbook(g, mode, record, { icon, diagram, portrait, relicIcon, 
   }
   if (mode === 'pieces')
     return wrap(
-      `<div class="list pieces-list">${KEYS.map((type) => {
-        const d = TYPES[type];
-        return `<div class="c-row">${diagram(type)}<div>
-   <h3>${d.name} ${price(d.cost)}</h3><span class="pattern">${d.pattern}</span>
-   <p>${d.skill}</p>${statBar(d.damage, d.delay)}</div></div>`;
-      }).join('')}</div><p class="tip">Valores de nivel 1. Los aliados no bloquean los disparos.</p>`,
+      `<p class="guide-lead">Elige un nivel para comparar el daño y el coste de la mejora.</p><div class="list pieces-list">${KEYS.map(
+        (type) => {
+          const d = TYPES[type];
+          const info = ranks.map((level) => rankInfo(g, type, level, price, statBar));
+          return `<div class="c-row rank-card" data-piece="${type}">${diagram(type)}
+   <div class="rank-caption">
+   <h3>${d.name}<span class="rank-price">${info.map((r) => r.amount).join('')}</span></h3>
+   <span class="pattern">${d.pattern}</span><p>${d.skill}</p>
+   <div class="rank-stats" aria-live="polite">${info.map((r) => r.stats).join('')}</div></div>
+   <div class="rank-track" role="group" aria-label="Niveles de ${d.name}">${ranks.map((level, i) => `<button data-rank="${level}" aria-label="${info[i].title}" aria-pressed="${level === 1}">${portrait(type, level)}<span><small>Nivel </small>${level}</span></button>`).join('')}</div></div>`;
+        },
+      ).join(
+        '',
+      )}</div><p class="tip">Los valores incluyen tus reliquias. Las sinergias dependen de las piezas vecinas.</p>`,
     );
   if (mode === 'pairs')
     return wrap(

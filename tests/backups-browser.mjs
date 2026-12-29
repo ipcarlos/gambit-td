@@ -1,3 +1,4 @@
+import { silentPage } from './silent.mjs';
 import { chromium, webkit } from 'playwright';
 import { strict as assert } from 'node:assert';
 import { mkdir, readFile } from 'node:fs/promises';
@@ -20,7 +21,7 @@ const key = 'gambitTD.v2.journal';
 const errors = [];
 const book = () => new Journal({ read: () => null, write: () => true });
 const start = async (value, address = url) => {
-  const page = await browser.newPage({
+  const page = await silentPage(browser, {
     viewport: mobile ? { width: 390, height: 844 } : { width: 1280, height: 800 },
     hasTouch: mobile,
     isMobile: mobile,
@@ -37,7 +38,6 @@ const start = async (value, address = url) => {
   await page.addInitScript(
     ({ key, value }) => {
       if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify(value));
-      localStorage.setItem('gambito.v1.muted', 'true');
     },
     { key, value },
   );

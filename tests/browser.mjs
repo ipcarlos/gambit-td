@@ -1,3 +1,4 @@
+import { silentPage } from './silent.mjs';
 import { chromium, webkit } from 'playwright';
 import assert from 'node:assert/strict';
 import { WAVES } from '../src/game.js';
@@ -16,7 +17,7 @@ const variant = [
   mobile ? 'mobile' : 'wide',
   process.argv.includes('--final') ? 'ending' : 'basic',
 ].join('-');
-const page = await browser.newPage({
+const page = await silentPage(browser, {
   viewport: mobile ? { width: 390, height: 844 } : { width: 1440, height: 900 },
   hasTouch: mobile,
   isMobile: mobile,

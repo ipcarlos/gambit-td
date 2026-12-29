@@ -1,3 +1,4 @@
+import { silentPage } from './silent.mjs';
 import { webkit, chromium } from 'playwright';
 import { strict as assert } from 'node:assert';
 import { resolve } from 'node:path';
@@ -62,10 +63,9 @@ try {
           g.towers.push(t);
         }
     g.connect();
-    const p = await b.newPage({ reducedMotion: 'reduce', hasTouch: true });
+    const p = await silentPage(b, { reducedMotion: 'reduce', hasTouch: true });
     p.on('pageerror', (e) => errors.push(e.message));
     await p.addInitScript((s) => {
-      localStorage.setItem('gambito.v1.muted', 'true');
       localStorage.setItem('gambito.v1.checkpoint', JSON.stringify(s));
     }, g.save());
     await p.goto(process.env.GAME_URL || 'file://' + resolve('dist/index.html'));

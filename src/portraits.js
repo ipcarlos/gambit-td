@@ -1,5 +1,5 @@
 import * as T from 'three';
-import { model } from './models.js';
+import { miniature } from './miniatures.js';
 import { KEYS, FOES, GIFTS } from './game.js';
 import { collectible } from './relics.js';
 
@@ -25,8 +25,11 @@ export function makePortraits(renderer) {
     size = renderer.getSize(new T.Vector2());
   renderer.setPixelRatio(1);
   renderer.setSize(230, 280, false);
-  for (const type of KEYS.concat(Object.keys(FOES))) {
-    const fig = model(type, !KEYS.includes(type));
+  const faces = KEYS.flatMap((type) => [1, 2, 3].map((level) => ({ type, level }))).concat(
+    Object.keys(FOES).map((type) => ({ type, level: 1 })),
+  );
+  for (const { type, level } of faces) {
+    const fig = miniature(type, !KEYS.includes(type), false, level);
     fig.rotation.y = type === 'knight' ? 0.21 : type === 'rider' ? -0.73 : -0.1;
     const bb = new T.Box3().setFromObject(fig);
     const fit = Math.min(1.02 / (bb.max.x - bb.min.x), 1.24 / (bb.max.y - bb.min.y));
@@ -35,7 +38,7 @@ export function makePortraits(renderer) {
     scene.add(fig);
     renderer.render(scene, camera);
     document.documentElement.style.setProperty(
-      '--' + type,
+      '--' + type + (level === 1 ? '' : '-' + level),
       'url(' + renderer.domElement.toDataURL('image/png') + ')',
     );
     scene.remove(fig);

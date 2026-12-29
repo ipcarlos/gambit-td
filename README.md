@@ -12,9 +12,9 @@
   &nbsp; · &nbsp; <a href="https://github.com/ipcarlos/gambit-td/raw/refs/heads/gh-pages/index.html">Descargar para jugar sin conexión</a>
 </p>
 
-[![Partida de Gambit TD. Las torres protegen el camino y el caballo golpea en L.](docs/combate.webp)](https://carlosizquierdo.es/gambit-td/)
+[![Oleada 14 de Gambit TD. La dama estrena su corona de rubí y el ejército enemigo queda congelado.](docs/combate.webp)](https://carlosizquierdo.es/gambit-td/)
 
-Una torre domina una recta. Un alfil cubre las diagonales. **Júntalos y ambos dispararán más rápido.** Explora tres mundos, combina seis parejas y elige entre doce reliquias. Sobrevive a las **30 oleadas** para abrir el modo infinito.
+Una torre domina una recta. Un alfil cubre las diagonales. **Júntalos y ambos dispararán más rápido.** Lleva cada pieza al nivel 3, combina seis parejas y elige entre doce reliquias en tres mundos. Sobrevive a las **30 oleadas** para abrir el modo infinito.
 
 ¿Tienes un minuto? En **Mundos → Reto diario** tienes una vida y una oleada para resolver el problema del día. Para seguir tu campaña en otro dispositivo, abre **Pausa → Copias**.
 

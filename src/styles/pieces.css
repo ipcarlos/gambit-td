@@ -921,6 +921,17 @@
 #panel[data-side] .toolbar {
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
+#panel[data-pack='full'] .pc-info {
+  gap: clamp(7px, calc(var(--popup-w) - 260px), 12px);
+  padding-inline: clamp(8px, calc(var(--popup-w) - 260px), 12px);
+}
+#panel[data-pack='full'] .pc-stats {
+  gap: clamp(5px, calc(var(--popup-w) - 260px), 10px);
+}
+#panel[data-side] .toolbar button.up {
+  padding-inline: 2px;
+  gap: 3px;
+}
 #panel[data-side] .toolbar button:last-child:nth-child(odd) {
   grid-column: span 2;
 }
@@ -1051,5 +1062,51 @@
   }
   #panel[data-side] .pc-head h3 {
     font-size: 17px;
+  }
+}
+
+/* In a short card the little portrait moves into the heading. The next
+   rank sits on the upgrade strip without changing the controls' position. */
+.pc-head h3:has(.portrait) {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.pc-head .portrait {
+  width: 26px;
+  height: 32px;
+  margin: -6px 0 -5px -5px;
+  filter: drop-shadow(0 2px 1px #29194177);
+}
+#panel[data-pack='full'] .pc-head .portrait {
+  display: none;
+}
+.level-preview .portrait {
+  vertical-align: middle;
+  width: 26px;
+  height: 30px;
+  margin: -8px 6px -5px -6px;
+  filter: drop-shadow(0 1px 1px #4e391885);
+}
+#panel[data-pack='small'] .level-preview .portrait {
+  width: 19px;
+  height: 22px;
+}
+#panel .pc-head span {
+  white-space: nowrap;
+}
+@media (max-height: 450px) and (orientation: landscape) {
+  #panel .pc-head .portrait,
+  #hint .pc-head .portrait {
+    width: 18px;
+    height: 23px;
+    margin: -5px 0;
+  }
+  #panel .pc-head:has(.close) {
+    padding-right: 43px;
+    gap: 3px;
+  }
+  #panel .pc-head span {
+    font-size: 14px;
   }
 }

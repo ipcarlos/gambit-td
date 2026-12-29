@@ -1,4 +1,5 @@
 import { fitCamera } from './camera.js';
+import { miniature, ALLY_SCALE, crests } from './miniatures.js';
 import * as T from 'three';
 import { Spells } from './effects.js';
 import { Pieces } from './instances.js';
@@ -9,7 +10,6 @@ import { makeBoard, markers } from './board.js';
 import {
   group,
   mesh,
-  model,
   box,
   ball,
   texture,
@@ -26,7 +26,6 @@ import { TYPES, inside, sees, links, key } from './game.js';
 
 const v3 = (x, y, z) => new T.Vector3(x, y, z);
 const at = (t, h = 0) => v3(t.x - 3.5, h, t.y - 3.5);
-const pieceScale = (level) => 1.055 + (level - 1) * 0.067;
 const plane = new T.Plane(v3(0, 1, 0), 0);
 // The front rank can hide the foot of the one behind it. Give the centre
 // of each sculpted piece a stable target before testing individual crowns.
@@ -141,8 +140,8 @@ function dispose(root, shared = false) {
   });
   root.removeFromParent();
 }
-function piece(parent, type, hostile, compact) {
-  const m = model(type, hostile, compact);
+function piece(parent, type, hostile, compact, rank = 1) {
+  const m = miniature(type, hostile, compact, rank);
   m.visible = false;
   m.traverse((o) => {
     o.userData.template = true;
@@ -150,8 +149,9 @@ function piece(parent, type, hostile, compact) {
   parent.add(m);
   return m;
 }
-function ghostPiece(type) {
-  const m = model(type);
+function ghostPiece(type, rank, compact) {
+  const m = miniature(type, false, compact, rank);
+  m.scale.setScalar(ALLY_SCALE);
   m.traverse((o) => {
     if (!o.material) return;
     o.material = o.material.clone();
@@ -350,15 +350,21 @@ export class Stage {
   // Reserve the level-three silhouette from the first click. Promotion,
   // recoil and hovering must not move action buttons out from under a finger.
   pieceBox(t) {
-    const level = pieceScale(3);
-    const height = { rook: 0.94, bishop: 1.24, knight: 1.2, queen: 1.25 }[t.type] * level;
+    const height = crests[t.type] * ALLY_SCALE + 0.071;
     const bottom = at(t, 0);
     const cx = this.screen(bottom).x;
     const top = this.screen(at(t, height)).y;
-    const foot = this.screen(bottom.clone().add(v3(0, 0, 0.39 * level))).y;
+    const foot = this.screen(bottom.clone().add(v3(0, 0, 0.38 * ALLY_SCALE))).y;
     const mid = at(t, height * 0.45);
-    const left = this.screen(mid.clone().add(v3((t.type === 'knight' ? -0.47 : -0.384) * level, 0, 0))).x;
-    const right = this.screen(mid.clone().add(v3(0.39 * level, 0, 0))).x;
+    const rim = 0.365 * ALLY_SCALE;
+    const left = Math.min(
+      this.screen(bottom.clone().add(v3(-rim, 0, 0))).x,
+      this.screen(mid.clone().add(v3((t.type === 'knight' ? -0.47 : -0.42) * ALLY_SCALE, 0, 0))).x,
+    );
+    const right = Math.max(
+      this.screen(bottom.clone().add(v3(rim, 0, 0))).x,
+      this.screen(mid.clone().add(v3(0.42 * ALLY_SCALE, 0, 0))).x,
+    );
     return { cx, cy: (top + foot) / 2, left, right, top, bottom: foot };
   }
   cellAt(x, y, checkPieces = true) {
@@ -404,11 +410,13 @@ export class Stage {
     for (const t of game.towers) {
       if (!this.towers.has(t.id)) {
         const root = group(this.map),
-          body = piece(root, t.type, false, this.software);
+          body = piece(root, t.type, false, this.software, t.level);
         this.towers.set(t.id, {
           root,
           body,
           t,
+          rank: t.level,
+          promotion: 0,
           tint: new T.Color(TYPES[t.type].color),
           shot: 0,
           drop: 0,
@@ -416,8 +424,15 @@ export class Stage {
         });
       }
       const node = this.towers.get(t.id);
+      if (node.rank !== t.level) {
+        // The invisible picking mesh and the instanced sculpture always
+        // change together. Keep the existing transform and firing timer.
+        node.body.removeFromParent();
+        node.body = piece(node.root, t.type, false, this.software, t.level);
+        node.rank = t.level;
+      }
       node.root.position.copy(at(t));
-      node.root.scale.setScalar(pieceScale(t.level));
+      node.root.scale.setScalar(ALLY_SCALE);
     }
     const bondKey = game.towers.map((t) => t.id + '@' + key(t.x, t.y)).join();
     if (this.bondKey !== bondKey) {
@@ -508,12 +523,17 @@ export class Stage {
     const game = this.game,
       valid = pos && game.free(pos.x, pos.y);
     const hover = pos && game.at(pos.x, pos.y);
-    const t = build ? (valid ? { ...pos, id: build.id, type: build.type } : null) : selected || hover;
+    const t = build
+      ? valid
+        ? { ...pos, id: build.id, type: build.type, level: build.level || 1 }
+        : null
+      : selected || hover;
     const hash = JSON.stringify([
       t ? null : pos?.x,
       t ? null : pos?.y,
       t?.id,
       t?.type,
+      t?.level,
       t?.x,
       t?.y,
       !!build,
@@ -547,7 +567,7 @@ export class Stage {
       glow(this.hint, other.x - 3.5, 0.28, other.y - 3.5, 1.45, 0xffc745, 0.66);
     }
     if (build) {
-      this.ghost = ghostPiece(t.type);
+      this.ghost = ghostPiece(t.type, t.level, this.software);
       this.hint.add(this.ghost);
       this.ghost.position.copy(at(t, 0.14));
     }
@@ -574,7 +594,11 @@ export class Stage {
     const { type, t, e, damage, reward, critical } = event;
     const n = t && this.towers.get(t.id);
     if (type === 'place' || type === 'upgrade') {
-      if (n) n.drop = 0.44;
+      if (n && type === 'place') n.drop = 0.44;
+      if (n && type === 'upgrade') {
+        n.promotion = this.motion < 1 ? 0 : 0.58;
+        this.burst(at(t, 0.72), TYPES[t.type].color, 12, 0.54);
+      }
       this.pulse(at(t), TYPES[t.type].color);
       this.burst(at(t, 0.25), 0xffcf4e, 18);
       if (type === 'place')
@@ -621,7 +645,7 @@ export class Stage {
     if (type === 'hit') {
       if (n) n.shot = 0.245;
       const color = critical ? '#ffe859' : TYPES[t.type].color;
-      const a = at(t, t.type === 'rook' ? 0.91 : 1.027),
+      const a = at(t, (t.type === 'rook' ? 0.86 : 1.02) * ALLY_SCALE),
         b = at(e, 0.416);
       this.spells.fire(a, b, t.type, critical);
       if (critical) this.pulse(b, color, 0.88);
@@ -690,14 +714,20 @@ export class Stage {
         d = node.drop / 0.44;
       node.shot = Math.max(0, node.shot - dt);
       node.drop = Math.max(0, node.drop - dt);
+      node.promotion = Math.max(0, node.promotion - dt);
+      const promotion = node.promotion / 0.58;
+      const arc = Math.sin(promotion * PI);
       const swing = Math.sin(PI * k),
         idle = Math.sin(m * 2.7 + t.id * 3);
       const aim = this.focused === t ? 1 : 0;
       node.lift += (aim - node.lift) * (this.motion < 1 ? 1 : 1 - Math.exp(-dt * 18));
-      body.position.y = 0.038 + 0.026 * idle + 0.76 * d * d + 0.11 * swing + 0.09 * node.lift;
-      body.rotation.y = 0.08 * Math.sin(m * 1.83 + t.id) + (t.type === 'knight' ? 0.17 : 0);
+      body.position.y = 0.038 + 0.026 * idle + 0.76 * d * d + 0.11 * swing + 0.09 * node.lift + 0.23 * arc;
+      body.rotation.y =
+        0.08 * Math.sin(m * 1.83 + t.id) +
+        (t.type === 'knight' ? 0.17 : 0) +
+        0.43 * arc * Math.sin(promotion * TAU);
       body.rotation.z = 0.064 * swing * idle;
-      body.scale.y = 1 + 0.009 * idle - 0.065 * swing;
+      body.scale.y = 1 + 0.009 * idle - 0.065 * swing + arc * 0.078;
       this.figures.submit(t.type, body, game.endless);
       const { x, z } = root.position,
         r = root.scale.x;
@@ -705,6 +735,19 @@ export class Stage {
       if (this.software) fx.floor(x + 0.26, 0.007, z + 0.21, 0.65 * r, penumbra, 0.31, true);
       fx.floor(x, 0.013, z, 0.5 * r, tint, (t.links.size ? 0.88 : 0.67) + idle * 0.13);
       fx.flare(x, 0.2, z + 0.05, 0.62 * r, tint, 0.24 + 0.26 * k + 0.08 * idle);
+      if (promotion > 0) {
+        for (let i = 0; i < 5; i++) {
+          const a = (i / 5) * TAU + promotion * PI;
+          fx.flare(
+            x + 0.37 * Math.cos(a),
+            0.12 + 1.12 * (1 - promotion),
+            z + 0.37 * Math.sin(a),
+            0.42 * arc,
+            i % 2 ? tint : gold.color,
+            0.92 * arc,
+          );
+        }
+      }
     }
     for (const { root, e, body, tint, ward } of this.units.values()) {
       root.position.copy(at(e, 0.019));

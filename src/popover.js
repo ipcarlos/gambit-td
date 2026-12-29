@@ -45,7 +45,7 @@ export function anchor(el, box, hand, header) {
     height = innerHeight,
     preview = el.id === 'hint';
   const margin = width < 600 ? 8 : 12;
-  const gap = width < 600 ? 14 : 18;
+  const gap = width < 600 ? (width > height ? 16 : 14) : 18;
   const top = Math.max(margin, Math.ceil(header.getBoundingClientRect().bottom + 9));
   const bottom = hand.getBoundingClientRect().top - 15;
   const space = { width, height, margin, gap, top, bottom };

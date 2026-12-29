@@ -35,8 +35,8 @@ export const icon = (id) =>
     : paths[id]
       ? `<svg aria-hidden="true" viewBox="0 0 24 24" ${['pause', 'play'].includes(id) ? 'fill="currentColor"' : 'fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"'}>${paths[id]}</svg>`
       : `<i class="art ${id}"></i>`;
-export const portrait = (type) =>
-  `<i class="portrait ${type}" style="background-image:var(--${type})" aria-hidden="true"></i>`;
+export const portrait = (type, level = 1) =>
+  `<i class="portrait ${type}" data-level="${level}" style="background-image:var(--${type}${level > 1 ? '-' + level : ''})" aria-hidden="true"></i>`;
 export const relicIcon = (id) =>
   `<i class="relic" aria-hidden="true" style="background-image:var(--prize-${id})"></i>`;
 function giftHTML(g) {
@@ -81,12 +81,12 @@ const pieceShort = {
 function statBar(damage, delay) {
   return `<div class="pc-stats"><span title="Daño por impacto"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20 9 15M6 11l7 7M9 13l10-11h3l-1 6-10 7" stroke="#bc3828" fill="#ff8540" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.6"/></svg><b>${damage}</b> daño</span><span title="Tiempo entre disparos"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="14" r="8" fill="#ceefff" stroke="#1379c3" stroke-width="2.5"/><path d="M10 2h4M12 9v5l3 2M18 7l2-2" stroke="#1379c3" stroke-width="2.5" stroke-linecap="round"/></svg><b>${delay.toLocaleString('es-ES', { maximumFractionDigits: 2 })}</b> s</span></div>`;
 }
-function pieceHead(type, sub, active) {
+function pieceHead(type, sub, active, level) {
   const d = TYPES[type];
-  return `<div class="pc-head">${active ? close : ''}<h3>${d.name}</h3><span>${sub}</span></div>`;
+  return `<div class="pc-head">${active ? close : ''}<h3>${level ? portrait(type, level) : ''}${d.name}</h3><span>${sub}</span></div>`;
 }
-function pieceInfo(type, damage, delay) {
-  return `<div class="pc-info">${diagram(type)}<div>${statBar(damage, delay)}<p>${pieceShort[type]}</p></div></div>`;
+function pieceInfo(type, damage, delay, level = 1) {
+  return `<div class="pc-info">${diagram(type, level)}<div>${statBar(damage, delay)}<p>${pieceShort[type]}</p></div></div>`;
 }
 function linkLine(k, clickable = false) {
   const tag = clickable ? 'button' : 'span';
@@ -122,7 +122,7 @@ export function hintHTML(
     : 'Te faltan ' + (d.cost - coins) + ' de oro.';
   return (
     pieceHead(type, d.pattern, active) +
-    pieceInfo(type, stats.damage, stats.delay) +
+    pieceInfo(type, stats.damage, stats.delay, stats.level) +
     (note ? `<div class="pc-note">${note}</div>` : '')
   );
 }
@@ -141,7 +141,7 @@ export function performanceLine(g, t) {
 }
 export function towerTip(g, t) {
   return (
-    pieceHead(t.type, label(t.x, t.y) + ' · Nivel ' + t.level, false) +
+    pieceHead(t.type, label(t.x, t.y) + ' · Nivel ' + t.level, false, t.level) +
     `<div class="field-stats">${statBar(t.damage, t.delay)}<small class="performance">${performanceLine(g, t)}</small>${[...t.links].map((k) => linkLine(k)).join('')}</div>`
   );
 }
@@ -151,14 +151,14 @@ export function inspector(g, t) {
   // Keep the upgrade slot occupied even when a piece is fully promoted. An
   // extra tap must never sell it or pass through to the wave button below.
   return (
-    pieceHead(t.type, label(t.x, t.y) + ' · Nivel ' + t.level, true) +
-    pieceInfo(t.type, t.damage, t.delay) +
+    pieceHead(t.type, label(t.x, t.y) + ' · Nivel ' + t.level, true, t.level) +
+    pieceInfo(t.type, t.damage, t.delay, t.level) +
     `<small class="performance">${performanceLine(g, t)}</small>` +
     ([...t.links].length
       ? `<div class="pc-links">${[...t.links].map((k) => linkLine(k, true)).join('')}</div>`
       : '') +
     (!maxLevel
-      ? `<div class="level-preview">Nivel ${t.level + 1} · <strong>${g.stats({ ...t, level: t.level + 1 }).damage} de daño</strong></div>`
+      ? `<div class="level-preview">${portrait(t.type, t.level + 1)}Nivel ${t.level + 1} · <strong>${g.stats({ ...t, level: t.level + 1 }).damage} de daño</strong></div>`
       : `<div class="level-preview at-cap">Alcance · <strong>${covered} ${covered === 1 ? 'casilla' : 'casillas'} del camino</strong></div>`) +
     `<div class="toolbar"><button data-cmd="priority" title="Cambiar prioridad" aria-label="Cambiar prioridad. Actual, ${g.priority(t)}">${icon('target')}${g.priority(t)}</button>
    ${g.phase === 'build' ? `<button data-cmd="move">${icon('move')}Mover</button>` : ''}
@@ -170,12 +170,12 @@ export function inspector(g, t) {
 function heading(title, sub = '') {
   return `<div class="modal-head"><h2 id="modal-heading">${title}</h2><div class="ornament">◆</div>${sub ? `<div class="muted">${sub}</div>` : ''}</div>`;
 }
-function diagram(type) {
+function diagram(type, level = 1) {
   const cells = Array.from(
     { length: 25 },
     (_, i) => `<i class="${sees({ type, x: 2, y: 2 }, i % 5, Math.floor(i / 5)) ? 'reach' : ''}"></i>`,
   ).join('');
-  return `<div class="diagram" data-piece="${type}" aria-hidden="true">${cells}${portrait(type)}</div>`;
+  return `<div class="diagram" data-piece="${type}" aria-hidden="true">${cells}${portrait(type, level)}</div>`;
 }
 function mixer(audio) {
   const title = audio.muted ? 'Activar sonido' : 'Silenciar';

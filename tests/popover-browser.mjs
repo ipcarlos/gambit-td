@@ -1,3 +1,4 @@
+import { silentPage } from './silent.mjs';
 import { chromium, webkit } from 'playwright';
 import assert from 'node:assert/strict';
 import { resolve } from 'node:path';
@@ -29,10 +30,9 @@ const positions = fixture.towers.map((t) => [t.x, t.y, label(t.x, t.y)]);
 const errors = [];
 try {
   await mkdir('.qa', { recursive: true });
-  const p = await b.newPage({ reducedMotion: 'reduce' });
+  const p = await silentPage(b, { reducedMotion: 'reduce' });
   p.on('pageerror', (e) => errors.push(e.message));
   await p.addInitScript((s) => {
-    localStorage.setItem('gambito.v1.muted', 'true');
     localStorage.setItem('gambito.v1.checkpoint', JSON.stringify(s));
   }, fixture.save());
   await p.goto(process.env.GAME_URL || 'file://' + resolve('dist/index.html'));
@@ -108,8 +108,9 @@ try {
       const centre = project(0, 0, 0);
       const tile = project(1, 0, 0).x - centre.x;
       const type = fixture.at(r.x, r.y).type;
-      const head = project(0, type === 'rook' ? 1.12 : 1.45, 0);
-      const foot = project(0, 0, 0.46);
+      // Measure against the shared, smaller footprint of all three ranks.
+      const head = project(0, type === 'rook' ? 1 : 1.24, 0);
+      const foot = project(0, 0, 0.34);
       if (r.side === 'above' || r.side === 'below') {
         const gap = r.side === 'above' ? head.y - r.tipY : r.tipY - foot.y;
         return Math.abs(r.tipX - centre.x) > 1 || Math.abs(gap) > 7;

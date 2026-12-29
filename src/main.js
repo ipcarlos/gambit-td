@@ -8,7 +8,7 @@ import { wordmark, sprite, illustration } from './iconography.js';
 import { AudioFX } from './audio.js';
 import { $, icon, cardHTML, modalHTML, inspector, hintHTML } from './ui.js';
 
-import { isBook } from './handbook.js';
+import { isBook, compareRank } from './handbook.js';
 import { piecesOfConfetti } from './ceremony.js';
 import * as fx from './motion.js';
 import { relicIcon, portrait, towerTip, performanceLine } from './ui.js';
@@ -855,7 +855,8 @@ document.addEventListener(
   'pointerdown',
   (ev) => {
     audio.open();
-    if (ev.target.closest('button')) audio.play('tap');
+    const button = ev.target.closest('button');
+    if (button && !button.matches('[data-gift], [data-cmd="upgrade"], :disabled')) audio.play('tap');
   },
   { capture: true },
 );
@@ -866,6 +867,14 @@ document.addEventListener('click', (ev) => {
     return;
   }
   const { cmd, map, gift, resume, survival, fresh, inspect } = button.dataset;
+  if (mode === 'pieces' && button.dataset.rank) {
+    const row = compareRank(button);
+    if (row) {
+      fx.phase(row.querySelector('.rank-stats'));
+      fx.pulse(button.querySelector('.portrait'), 1.13);
+    }
+    return;
+  }
   if (inspect && mode === 'wave' && game.phase === 'build') {
     const t = game.towers.find((piece) => piece.id === Number(inspect));
     if (t) {

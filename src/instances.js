@@ -53,7 +53,7 @@ export class Pieces {
     this.batches = new Map();
   }
   bucket(type, figure, night) {
-    const key = type + (this.software && night ? '-night' : '');
+    const key = (figure.userData.variant || type) + (this.software && night ? '-night' : '');
     if (!this.batches.has(key)) {
       const parts = this.software ? [painted(figure, night)] : figure.children;
       const meshes = parts.map((part) => {

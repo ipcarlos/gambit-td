@@ -1,3 +1,4 @@
+import { silentPage } from './silent.mjs';
 import { chromium, webkit } from 'playwright';
 import { resolve } from 'node:path';
 import { mkdir } from 'node:fs/promises';
@@ -13,7 +14,7 @@ const errors = [];
 const id = '.qa/daily-' + browser.name() + (mobile ? '-mobile' : '-wide');
 try {
   await mkdir('.qa', { recursive: true });
-  const p = await b.newPage({
+  const p = await silentPage(b, {
     viewport: mobile ? { width: 390, height: 844 } : wide,
     hasTouch: mobile,
     isMobile: mobile,

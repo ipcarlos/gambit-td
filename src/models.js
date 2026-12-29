@@ -73,17 +73,17 @@ export const box = (p, m, w, h, d, x, y, z, r = 0) =>
   );
 export function ball(p, m, r, x, y, z, n = 20) {
   const compact = p.userData.compact;
-  const across = compact ? Math.min(n, r < 0.07 ? 6 : 10) : n;
-  return mesh(p, new T.SphereGeometry(r, across, Math.max(compact ? 4 : 6, (across / 1.5) | 0)), m, x, y, z);
+  const across = compact ? Math.min(n, r < 0.07 ? 5 : 8) : n;
+  return mesh(p, new T.SphereGeometry(r, across, Math.max(compact ? 3 : 6, (across / 1.5) | 0)), m, x, y, z);
 }
 export const cyl = (p, m, top, base, h, x, y, z, n = 32) =>
-  mesh(p, new T.CylinderGeometry(top, base, h, p.userData.compact ? Math.min(n, 14) : n), m, x, y, z);
+  mesh(p, new T.CylinderGeometry(top, base, h, p.userData.compact ? Math.min(n, 12) : n), m, x, y, z);
 export function lathe(p, m, points, n = 40) {
   return mesh(
     p,
     new T.LatheGeometry(
       points.map(([x, y]) => new T.Vector2(x, y)),
-      p.userData.compact ? Math.min(n, 16) : n,
+      p.userData.compact ? Math.min(n, 12) : n,
     ),
     m,
   );
@@ -91,7 +91,7 @@ export function lathe(p, m, points, n = 40) {
 export function torus(p, m, r, t, x, y, z, n = 40) {
   const b = mesh(
     p,
-    new T.TorusGeometry(r, t, p.userData.compact ? 4 : 8, p.userData.compact ? Math.min(n, 16) : n),
+    new T.TorusGeometry(r, t, p.userData.compact ? 4 : 8, p.userData.compact ? Math.min(n, 12) : n),
     m,
     x,
     y,
@@ -104,7 +104,7 @@ export function tube(p, m, r, points) {
   const path = new T.CatmullRomCurve3(points.map((x) => new T.Vector3(...x)));
   return mesh(
     p,
-    new T.TubeGeometry(path, p.userData.compact ? 7 : 15, r, p.userData.compact ? 4 : 6, false),
+    new T.TubeGeometry(path, p.userData.compact ? 5 : 15, r, p.userData.compact ? 4 : 6, false),
     m,
   );
 }
@@ -131,7 +131,7 @@ const gems = {
   queen: solid(0xff8705, 0.33, 0.2, 0xee6100),
 };
 
-function gem(p, material, x, y, z, r) {
+export function gem(p, material, x, y, z, r) {
   const b = mesh(p, new T.OctahedronGeometry(r * 1.35), gold, x, y, z);
   b.scale.set(0.86, 1.25, 0.5);
   const a = mesh(p, new T.OctahedronGeometry(r), material, x, y, z + r * 0.35);
@@ -161,7 +161,7 @@ function crown(p, m, y, r) {
   ball(p, m, 0.063, 0, y + 0.235, 0);
 }
 // Smooth cross-sections over the horse's neck and jaw.
-function horse(p, m, trim, eye) {
+export function horse(p, m, trim, eye, crest = null) {
   const rings = [
     [0.255, 0.006, 0.29, 0.232],
     [0.33, 0.012, 0.27, 0.198],
@@ -198,7 +198,7 @@ function horse(p, m, trim, eye) {
   nose.scale.set(1.33, 0.66, 0.647);
   nose.rotation.z = 0.51;
   ball(p, m, 0.123, -0.345, 0.705, 0).scale.set(0.92, 0.9, 1);
-  const mane = m === ivory ? solid(0xe4cba3, 0.1, 0.4) : obsidian;
+  const mane = crest ?? (m === ivory ? solid(0xe4cba3, 0.1, 0.4) : obsidian);
   for (let i = 0; i < 8; i++) {
     const t = i / 8;
     const b = ball(p, mane, 0.107, 0.068 + 0.215 * Math.sin(t * 2.15), 0.996 - t * 0.54, 0, 12);

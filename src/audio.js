@@ -6,6 +6,7 @@ import battle from '../assets/batalla.mp3';
 import siege from '../assets/asedio.mp3';
 import victory from '../assets/victoria.mp3';
 import sounds from '../assets/efectos.mp3';
+import prizes from '../assets/premios.mp3';
 
 export const channels = { music: 'Música', effects: 'Efectos', ambient: 'Ambiente' };
 const defaults = { music: 42, effects: 72, ambient: 28 };
@@ -20,6 +21,12 @@ const samples = {
   gold: [2.201, 0.292],
   coin: [2.563, 0.576],
   frost: [3.209, 2.42],
+};
+// Start, length and gain in the stereo reward bank. The glass reflection
+// at the end of the flight is baked into the second take.
+const rewards = {
+  upgrade: [0.05, 0.54, 0.9],
+  perk: [0.67, 1.72, 0.77],
 };
 const clamp = (v, min = 0, max = 1) => Math.min(max, Math.max(min, v));
 function ramp(param, t, value, seconds) {
@@ -87,6 +94,7 @@ export class AudioFX {
         this.score = this.channel(this.mix.music, 1);
         this.bed = this.channel(this.mix.ambient, 1);
         this.decode('bank', sounds).then((b) => (this.bank = b));
+        this.prizes = this.decode('prizes', prizes);
         this.noise = c.createBuffer(1, c.sampleRate * 0.65, c.sampleRate);
         const a = this.noise.getChannelData(0);
         for (let j = 0; j < a.length; j++) a[j] = Math.random() * 2 - 1;
@@ -176,6 +184,30 @@ export class AudioFX {
     gain.gain.linearRampToValueAtTime(levels[next], start + (channel === 'music' ? 0.47 : 1.04));
     Object.assign(state, { gain, source, start, offset });
   }
+  async reward(type, level, pan) {
+    // Choosing an unclaimed relic can be the first gesture after a reload.
+    // Wait for that first decode, but don't play a stale sound after muting.
+    const b = await this.prizes;
+    if (!b || this.muted || !this.levels.effects || document.hidden) return;
+    const c = this.ctx;
+    const [start, duration, amount] = rewards[type];
+    const out = c.createStereoPanner?.() || c.createGain();
+    if (out.pan) out.pan.value = pan * 0.55;
+    out.connect(this.mix.effects);
+    const gain = this.channel(out, amount);
+    const source = c.createBufferSource();
+    source.buffer = b;
+    if (type === 'upgrade') {
+      source.playbackRate.value = level === 3 ? 1.08 : 0.96;
+      if (this.lastUpgrade) ramp(this.lastUpgrade.gain, c.currentTime, 0.001, 0.048);
+      this.lastUpgrade = gain;
+      source.onended = () => {
+        if (this.lastUpgrade === gain) this.lastUpgrade = null;
+      };
+    }
+    source.connect(gain);
+    source.start(c.currentTime, start, duration);
+  }
   // Randomness is limited to texture and slight pitch variation, independent of game rules.
   play(type, event = {}) {
     const c = this.ctx;
@@ -204,6 +236,10 @@ export class AudioFX {
     this.last.set(name, t);
     if (type === 'hit') this.last.set('anyHit', t);
     const pan = clamp(((e?.x ?? piece?.x ?? 3.5) - 3.5) / 6, -0.64, 0.64);
+    if (type === 'upgrade' || type === 'perk') {
+      this.reward(type, piece?.level, pan);
+      return;
+    }
     const destination = c.createStereoPanner?.() || c.createGain();
     if (destination.pan) destination.pan.value = pan;
     destination.connect(this.mix.effects);
@@ -259,10 +295,6 @@ export class AudioFX {
       case 'undo':
         sample('wood', 0.66, 0.68);
         break;
-      case 'upgrade':
-        sample('chess', 0.66, 1.37);
-        sample('coin', 0.51, 1.27, 0.14);
-        break;
       case 'sell':
         sample('gold', 0.48, 0.93);
         break;
@@ -308,10 +340,6 @@ export class AudioFX {
       case 'freeze':
         sample('frost', 0.85, 1.05);
         strike(950, 93, 0.59, 0.056, 0, 5);
-        break;
-      case 'perk':
-        sample('coin', 0.52, 1.25);
-        sample('gold', 0.32, 1.56, 0.26);
         break;
       case 'lost':
         strike(165, 32, 0.88, 0.21, 0, 2.3);

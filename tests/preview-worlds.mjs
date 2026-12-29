@@ -1,3 +1,4 @@
+import { silentPage } from './silent.mjs';
 // Photograph the same geometry used in each campaign for the world selector.
 // One optional art pass after changing the models, independent of production builds.
 import { webkit } from 'playwright';
@@ -6,7 +7,7 @@ import { spawnSync } from 'node:child_process';
 import { MAPS } from '../src/game.js';
 const browser = await webkit.launch({ headless: true });
 try {
-  const p = await browser.newPage({ viewport: { width: 896, height: 546 }, deviceScaleFactor: 1 });
+  const p = await silentPage(browser, { viewport: { width: 896, height: 546 }, deviceScaleFactor: 1 });
   p.on('pageerror', (e) => {
     throw e;
   });
