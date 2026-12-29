@@ -1,2 +1,33 @@
-# gambit-td
-Gambit TD
+<p align="center">
+  <a href="https://carlosizquierdo.es/gambit-td/"><img src="docs/gambit-td.svg" width="370" alt="Gambit TD"></a>
+</p>
+
+<p align="center">
+  <b>Las negras marchan hacia tu castillo. Las blancas disparan como se mueven.</b>
+</p>
+
+<p align="center">
+  <a href="https://carlosizquierdo.es/gambit-td/"><b>Jugar en el navegador</b></a>
+  &nbsp; · &nbsp; <a href="https://ipcarlos.github.io/gambit-td/">GitHub Pages</a>
+  &nbsp; · &nbsp; <a href="https://github.com/ipcarlos/gambit-td/raw/refs/heads/gh-pages/index.html">Descargar para jugar sin conexión</a>
+</p>
+
+[![Partida de Gambit TD. Las torres protegen el camino y el caballo golpea en L.](docs/combate.webp)](https://carlosizquierdo.es/gambit-td/)
+
+Una torre domina una recta. Un alfil cubre las diagonales. **Júntalos y ambos dispararán más rápido.** Descubre las seis combinaciones, elige reliquias y, cuando salves el castillo, intenta batir tu récord en el modo infinito.
+
+**Ratón, teclado o pantalla táctil.** Pulsa `1`–`4` para elegir pieza, `Espacio` para iniciar la oleada o congelar enemigos y `P` para pausar.
+
+<details>
+<summary><b>Desarrollo local</b></summary>
+
+Usa Node.js y npm desde la raíz del proyecto.
+
+```sh
+npm ci
+npm run dev
+```
+
+Abre [127.0.0.1:5187](http://127.0.0.1:5187/). `npm test` comprueba la simulación y `npm run build` genera el juego autónomo en `dist/index.html`.
+
+</details>

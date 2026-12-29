@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#12241e">
+  <title>Gambit TD</title>
+  <meta name="description" content="Defiende el castillo durante 15 oleadas. Combina torres, alfiles, caballos y damas en un juego de estrategia y ajedrez en 3D.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' fill='%231a3437' rx='14'/%3E%3Cpath fill='%23ffd576' d='M9 17l14 11 9-18 10 18 13-11-6 28H15zM15 48h34v5H15z'/%3E%3C/svg%3E">
+  <style>/*STYLES*/</style>
+</head>
+<body>
+  <main id="game">
+    <div id="land"></div>
+    <div id="frame" aria-hidden="true"></div>
+    <div class="ground"></div>
+    <canvas id="scene" tabindex="0" aria-label="Tablero de ocho por ocho. Usa las flechas y pulsa Intro para elegir casilla."></canvas>
+    <canvas id="effects" aria-hidden="true"></canvas>
+    <div id="flash"></div>
+    <header>
+      <button id="world" class="brand" title="Mundos, campañas y récords" aria-label="Cambiar de mundo">
+        <span id="wordmark"></span>
+        <span class="location">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M2 5l7-3 6 3 7-3v17l-7 3-6-3-7 3zM9 2v17M15 5v17"/></svg>
+          <span id="worldName">Bosque de los reyes</span><span id="worldLabel">Mundos</span>
+        </span>
+      </button>
+      <div class="hud" aria-label="Estado del castillo">
+        <div class="stat life" title="Vidas del castillo"><span data-paint="heart"></span><strong id="hp">20</strong></div>
+        <div class="stat coins" title="Oro disponible"><span data-paint="gold"></span><strong id="gold">220</strong></div>
+        <button id="wave" class="stat" title="Explorar la oleada"><span data-paint="sword"></span><span class="waveLabel">Oleada</span><strong id="waveNo">1</strong><small> / 15</small><span id="progress"><span></span></span></button>
+      </div>
+      <nav class="controls" aria-label="Controles de la partida">
+        <button id="help" class="round" aria-label="Cómo jugar" title="Cómo jugar">?</button>
+        <button id="audio" class="round" aria-label="Silenciar" title="Silenciar"></button>
+        <button id="speed" class="round" aria-label="Velocidad" title="Cambiar velocidad (V)">1×</button>
+        <button id="pause" class="round" aria-label="Pausa y opciones" title="Pausa y opciones (P)"></button>
+      </nav>
+    </header>
+    <div id="announcer" role="status" aria-live="polite"></div>
+    <div id="previewWave" hidden></div>
+    <aside id="panel" hidden></aside>
+    <div id="hint" hidden></div>
+    <footer>
+      <div class="left-slot">
+        <button id="worldsLink" title="Mundos y récords (M)">
+          <span data-paint="world"></span><span class="book-text">Mundos</span>
+        </button>
+        <button id="book" aria-label="Sinergias" title="Ver sinergias (S)">
+          <div class="book-back"><span data-paint="book"></span><span id="pairs">0</span></div>
+          <span class="book-text">Sinergias</span>
+        </button>
+      </div>
+      <section id="hand" aria-label="Comprar piezas"></section>
+      <div class="right-slot"><button id="action" class="action"></button></div>
+    </footer>
+    <div id="shade" hidden>
+      <section id="modal" aria-labelledby="modal-heading" role="dialog" aria-modal="true" tabindex="-1"></section>
+    </div>
+    <noscript>Activa JavaScript para jugar a Gambit TD.</noscript>
+  </main>
+  <script>/*SCRIPT*/</script>
+</body>
+</html>
