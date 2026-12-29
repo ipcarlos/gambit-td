@@ -1,0 +1,224 @@
+/* Pause the game clock while keeping independent sound controls live. */
+#modal[data-screen='pause'] {
+  width: min(440px, 94vw);
+  padding: 0 20px 21px;
+}
+#modal[data-screen='pause'] .modal-head {
+  margin: 0 -20px 12px;
+  padding: 18px 49px 12px;
+  background: linear-gradient(178deg, #53dcff 1%, #228cf0 44%, #1767d7 100%);
+  border-bottom: 3px solid #263358;
+  box-shadow:
+    inset 0 4px #ffffff90,
+    inset 0 -3px #1455a3;
+  border-radius: 17px 17px 0 0;
+}
+#modal[data-screen='pause'] h2 {
+  color: #ffeb75;
+  font-size: 2.08rem;
+}
+#modal[data-screen='pause'] .muted {
+  color: white;
+  font-weight: 650;
+  font-size: 17px;
+  text-shadow: 0 2px 1px #163c82;
+}
+.pause-score {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  color: #75422b;
+  margin: 10px 0;
+}
+.pause-score span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  line-height: 1;
+  font-weight: 600;
+}
+.pause-score strong {
+  font: 400 21px var(--label);
+  color: var(--ink);
+}
+.pause-score span + span {
+  border-left: 2px solid #e8c99a;
+  padding-left: 14px;
+}
+.mixer {
+  display: flex;
+  align-items: center;
+  padding: 11px 15px 11px 11px;
+  gap: 12px;
+  background: #ffe4ae;
+  border-radius: 17px;
+  box-shadow:
+    inset 0 -2px 0 white,
+    inset 0 2px 0 #e8ac62,
+    0 -1px 0 #ca8b5845;
+}
+.mixer .round {
+  flex: none;
+  width: 39px;
+  height: 39px;
+  font-size: 17px;
+}
+.mixer > div {
+  flex: 1;
+}
+.muted-mix .round {
+  --a: #ffab65;
+  --b: #ff6555;
+  --c: #cf3136;
+  --d: #9f162b;
+}
+.muted-mix > div {
+  opacity: 0.64;
+}
+.volume {
+  display: grid;
+  grid-template-columns: 4.7em 1fr 2.85em;
+  align-items: center;
+  text-align: left;
+  gap: 7px;
+  line-height: 1.04;
+  font-size: 16px;
+  font-weight: 650;
+}
+.volume output {
+  font: 400 16px var(--label);
+  text-align: right;
+}
+.volume input {
+  appearance: none;
+  cursor: pointer;
+  width: 100%;
+  margin: 0;
+  height: 34px;
+  background: none;
+  touch-action: pan-y;
+}
+.volume input:focus-visible {
+  outline: 2px solid #1974d5;
+  outline-offset: 1px;
+}
+.volume input::-webkit-slider-runnable-track {
+  height: 13px;
+  border: 2px solid var(--outline);
+  border-radius: 8px;
+  background: linear-gradient(90deg, #85dd24 var(--amount), #725477 var(--amount));
+  box-shadow:
+    inset 0 2px 1px #2b1f4140,
+    0 1px 0 white;
+}
+.volume input::-webkit-slider-thumb {
+  appearance: none;
+  height: 23px;
+  width: 23px;
+  margin-top: -7px;
+  border: 2px solid #321e35;
+  border-radius: 50%;
+  background: radial-gradient(circle at 30% 20%, white 8%, #ffe472 20%, #ffa506 76%);
+  box-shadow: 0 2px 0 #683718;
+}
+.volume input::-moz-range-track {
+  height: 10px;
+  border: 2px solid var(--outline);
+  border-radius: 8px;
+  background: linear-gradient(90deg, #85dd24 var(--amount), #725477 var(--amount));
+}
+.volume input::-moz-range-thumb {
+  height: 20px;
+  width: 20px;
+  border: 2px solid #321e35;
+  border-radius: 50%;
+  background: #ffbf20;
+}
+#modal[data-screen='pause'] .primary {
+  font-size: 22px;
+  margin: 17px 0 10px;
+}
+#modal[data-screen='pause'] .menu-line {
+  margin-top: 7px;
+}
+#modal .save-hint {
+  margin: 18px auto 0;
+  color: #624358;
+  text-wrap: pretty;
+  font-size: 15px;
+  line-height: 1.23;
+}
+@media (max-width: 395px) {
+  #modal[data-screen='pause'] {
+    padding-inline: 13px;
+  }
+  #modal[data-screen='pause'] .modal-head {
+    margin-inline: -13px;
+    padding: 15px 38px 13px;
+  }
+  .mixer {
+    padding: 9px;
+    gap: 8px;
+  }
+  .mixer .round {
+    width: 33px;
+    height: 33px;
+  }
+  .volume {
+    font-size: 15px;
+    gap: 4px;
+  }
+  .volume output {
+    font-size: 14px;
+  }
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  #modal[data-screen='pause'] {
+    width: min(650px, 95vw);
+    padding-bottom: 18px;
+    display: grid;
+    grid-template-columns: 1.1fr 1fr;
+    gap: 7px 12px;
+    align-items: center;
+  }
+  #modal[data-screen='pause'] .modal-head,
+  .save-hint {
+    grid-column: span 2;
+  }
+  #modal[data-screen='pause'] .modal-head {
+    padding: 7px 0;
+    gap: 5px;
+    margin-bottom: 0;
+  }
+  #modal[data-screen='pause'] h2 {
+    font-size: 26px;
+  }
+  .mixer {
+    grid-column: 1;
+    grid-row: 2/5;
+    gap: 7px;
+  }
+  .pause-score {
+    margin: 0;
+    gap: 8px;
+    font-size: 15px;
+  }
+  .pause-score span + span {
+    padding-left: 8px;
+  }
+  #modal[data-screen='pause'] .primary {
+    font-size: 18px;
+    min-height: 39px;
+    margin: 0;
+    padding: 7px;
+  }
+  #modal[data-screen='pause'] .menu-line .quiet {
+    min-height: 34px;
+    font-size: 15px;
+    padding: 4px 2px;
+  }
+  #modal .save-hint {
+    margin-top: 5px;
+  }
+}

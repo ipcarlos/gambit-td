@@ -1,12 +1,21 @@
 import { Game, KEYS, TYPES, GIFTS, PAIRS, MAPS, WAVES, FOES, sees, links, inside, wave } from './game.js';
 import { Journal, storage } from './journal.js';
 import { Stage } from './scene.js';
-import {wordmark, sprite, illustration} from './iconography.js';
+import { wordmark, sprite, illustration } from './iconography.js';
 import { AudioFX } from './audio.js';
 import { $, icon, cardHTML, modalHTML, inspector, hintHTML } from './ui.js';
 
+import { isBook } from './handbook.js';
+import { piecesOfConfetti } from './ceremony.js';
+import * as fx from './motion.js';
+import { relicIcon, portrait, towerTip } from './ui.js';
+const tray = $('#relicTray');
+const undo = $('#undo');
+undo.className = 'quiet';
+undo.innerHTML = icon('reload') + '<span>Deshacer</span>';
+undo.setAttribute('aria-label', 'Deshacer el último cambio');
 const journal = new Journal();
-const audio = new AudioFX(!!storage.read('gambito.v1.muted'));
+const audio = new AudioFX(!!storage.read('gambito.v1.muted'), storage.read('gambitTD.sound'));
 let game = journal.load();
 let nextMap = game.map;
 let build = null,
@@ -29,9 +38,9 @@ const canvas = $('#scene'),
   action = $('#action');
 const modal = $('#modal'),
   shade = $('#shade');
-document.querySelector('#game').insertAdjacentHTML('afterbegin',sprite);
-$('#wordmark').innerHTML=wordmark;
-document.querySelectorAll('[data-paint]').forEach(x=>x.outerHTML=illustration(x.dataset.paint));
+document.querySelector('#game').insertAdjacentHTML('afterbegin', sprite);
+$('#wordmark').innerHTML = wordmark;
+document.querySelectorAll('[data-paint]').forEach((x) => (x.outerHTML = illustration(x.dataset.paint)));
 $('#pause').innerHTML = icon('pause');
 hand.innerHTML = cardHTML;
 const cards = Array.from(hand.children);
@@ -39,6 +48,7 @@ let stage;
 try {
   stage = new Stage(canvas, $('#frame'), game);
 } catch (error) {
+  $('#arrival')?.remove();
   shade.hidden = false;
   modal.innerHTML =
     '<h2 id="modal-heading">No se pudo iniciar el tablero</h2><p>Gambit TD necesita WebGL 2. Prueba con la aceleración gráfica activada o con otro navegador.</p><button class="primary">Reintentar</button>';
@@ -58,13 +68,36 @@ const soundIcon = () => {
   $('#audio').setAttribute('aria-label', $('#audio').title);
 };
 soundIcon();
+function toggleAudio() {
+  audio.toggle();
+  soundIcon();
+  storage.write('gambito.v1.muted', audio.muted);
+  const mute = modal.querySelector('[data-cmd=mute]');
+  if (mute) {
+    mute.innerHTML = icon(audio.muted ? 'muted' : 'audio');
+    mute.title = $('#audio').title;
+    mute.setAttribute('aria-label', mute.title);
+    mute.setAttribute('aria-pressed', String(audio.muted));
+    mute.closest('.mixer').classList.toggle('muted-mix', audio.muted);
+  }
+}
+modal.addEventListener('input', (ev) => {
+  const slider = ev.target.closest('input[data-level]');
+  if (!slider) return;
+  if (audio.muted && +slider.value > 0) toggleAudio();
+  audio.setLevel(slider.dataset.level, +slider.value);
+  slider.style.setProperty('--amount', slider.value + '%');
+  slider.nextElementSibling.textContent = slider.value + ' %';
+  storage.write('gambitTD.sound', audio.levels);
+});
+modal.addEventListener('change', (ev) => {
+  if (ev.target.dataset.level === 'effects') audio.play('place', { t: { type: 'rook', links: new Set() } });
+});
 function number(id, value) {
   const node = $(id);
   if (node.textContent !== String(value)) {
     node.textContent = value;
-    node.animate([{ transform: 'scale(1.17)', color: '#ffea87' }, { transform: 'scale(1)' }], {
-      duration: 225,
-    });
+    fx.pulse(node, 1.18);
   }
 }
 function notice(msg) {
@@ -77,13 +110,54 @@ function notice(msg) {
   box.append(t);
   timer = setTimeout(() => box.replaceChildren(), 2460);
 }
+let previewSignature = '';
+const mobileInfo = $('#previewWave');
+// Keep the path free at small heights. Anchor the preview between the actual
+// projection of the front rim and the hand, including the raised chessmen.
+function layoutPreview() {
+  const bottom = parseFloat(document.body.style.getPropertyValue('--boardEnd'));
+  const top = hand.getBoundingClientRect().top - parseFloat(getComputedStyle(cards[0]).height) * 0.09;
+  const gap = top - bottom - 18;
+  const narrow = matchMedia('(max-width:730px) and (orientation:portrait),(max-aspect-ratio:4/5)').matches;
+  const roomy = gap >= 72;
+  document.body.classList.toggle(
+    'tight-build',
+    narrow && top - bottom - 18 - parseFloat(getComputedStyle(cards[0]).height) * 0.23 < 105,
+  );
+  document.body.style.setProperty('--handTop', hand.getBoundingClientRect().top + 'px');
+  mobileInfo.dataset.size = !narrow || gap < 39 ? 'none' : roomy ? 'full' : 'short';
+  mobileInfo.style.top = (top + bottom + 12) * 0.5 + 'px';
+}
+function wavePreview(combat) {
+  if (mobileInfo.dataset.size === 'none') return;
+  const order = combat ? [...game.queue, ...game.units.map((e) => e.type)] : game.schedule();
+  const key = [game.map, game.goal, game.n, combat, order.length].join();
+  if (previewSignature === key) return;
+  previewSignature = key;
+  const title = game.endless ? game.incoming.title : combat ? 'En combate' : MAPS[game.map].name;
+  const counts = new Map();
+  for (const kind of order) counts.set(kind, 1 + (counts.get(kind) || 0));
+  const summary = Array.from(counts, ([id, num]) => FOES[id].name + ' × ' + num).join(' · ');
+  const units = Array.from(
+    counts,
+    ([id, num]) => `<span class="troop" title="${FOES[id].name}">${portrait(id)}${num}</span>`,
+  ).join('');
+  mobileInfo.setAttribute('aria-label', title + '. ' + summary + '. Ver oleada');
+  mobileInfo.innerHTML =
+    '<b>' +
+    title +
+    '</b><span class="wave-line">' +
+    (combat ? 'Quedan ' + order.length + ' de ' + game.count + ' enemigos' : units) +
+    '</span>';
+}
 function refreshHud() {
+  audio.setScene(game.map, game.phase, game.endless, mode);
   number('#hp', game.hp);
   number('#gold', game.gold);
   number('#waveNo', game.n);
-  if($('#worldName').textContent!==MAPS[game.map].name)$('#worldName').textContent=MAPS[game.map].name;
+  if ($('#worldName').textContent !== MAPS[game.map].name) $('#worldName').textContent = MAPS[game.map].name;
   document.body.classList.toggle('endless', game.endless);
-  $('#wave small').textContent = game.endless ? ' / ∞' : ' / ' + WAVES;
+  $('#wave small').textContent = game.endless ? ' / ∞' : ' / ' + game.goal;
   $('#wave').title = game.endless
     ? 'Infinito · ' + game.incoming.title + ' · Ver enemigos'
     : 'Explorar la oleada';
@@ -105,6 +179,7 @@ function refreshHud() {
     action.title = combat
       ? 'Detiene a los enemigos una vez por oleada (Espacio)'
       : 'Iniciar oleada (Espacio)';
+    if (lastAction && !lastAction.startsWith('Hielo ·')) fx.phase(action);
     lastAction = a;
   }
   action.disabled = combat && !game.spell;
@@ -118,20 +193,26 @@ function refreshHud() {
     card.setAttribute('aria-pressed', String(active));
   }
   refreshPanel();
-  const mobileInfo = $('#previewWave');
-  mobileInfo.hidden = !!build || !!chosen;
-  const order = combat ? [...game.queue, ...game.units.map((e) => e.type)] : wave(game.n, game.map);
-  const title = game.endless ? game.incoming.title : combat ? 'En combate' : MAPS[game.map].name;
-  const subtitle = combat
-    ? 'Quedan ' + order.length + ' de ' + game.count + ' enemigos'
-    : Array.from(new Set(order), (id) => FOES[id].name + ' × ' + order.filter((e) => e === id).length).join(
-        ' · ',
-      );
-  const info = '<b>' + title + '</b><span>' + subtitle + '</span>';
-  if (mobileInfo.innerHTML !== info) mobileInfo.innerHTML = info;
+  fx.appear(mobileInfo, !build && !chosen, { duration: 135 });
+  fx.appear(undo, game.phase === 'build' && game.snapshots.length > 0 && !chosen && !build);
+  renderTray();
+  wavePreview(combat);
+  if (cardHover && !mode) preview();
+}
+function renderTray() {
+  const key = game.perks.join('-');
+  if (tray.dataset.key === key) return;
+  tray.dataset.key = key;
+  tray.innerHTML = game.perks
+    .map(
+      (id) =>
+        `<button data-cmd="gifts" data-owned="${id}" aria-label="${GIFTS[id].name}. ${GIFTS[id].info}">${relicIcon(id)}<span class="relic-detail"><b>${GIFTS[id].name}</b>${GIFTS[id].info}</span></button>`,
+    )
+    .join('');
+  fx.appear(tray, game.perks.length > 0, { y: -7 });
 }
 function refreshPanel() {
-  panel.hidden = !chosen;
+  fx.appear(panel, !!chosen);
   if (!chosen) {
     panelKey = '';
     return;
@@ -140,14 +221,18 @@ function refreshPanel() {
     ':',
   );
   if (panelKey !== hash) {
+    const wasOpen = !!panelKey;
+    panel.dataset.piece = chosen.type;
     panel.innerHTML = inspector(game, chosen);
+    if (wasOpen && panelKey.split(':')[0] !== String(chosen.id)) fx.phase(panel.querySelector('.pc-info'));
     panelKey = hash;
     panel.classList.toggle('right', chosen.x < 4);
   }
 }
 function preview() {
   stage.preview(cell, build, chosen);
-  const type = build?.type || cardHover;
+  const actor = !build && !cardHover && cell && game.at(cell.x, cell.y);
+  const type = build?.type || cardHover || actor?.type;
   canvas.style.cursor = cell
     ? build
       ? game.free(cell.x, cell.y)
@@ -157,8 +242,9 @@ function preview() {
         ? 'pointer'
         : 'default'
     : 'default';
-  hint.hidden = !type || !!chosen;
-  if (hint.hidden) {
+  const visible = !!type && !chosen && !mode;
+  fx.appear(hint, visible, { duration: 148, y: 7 });
+  if (!visible) {
     hintKey = '';
     return;
   }
@@ -166,15 +252,47 @@ function preview() {
   const probe = free ? { x: cell.x, y: cell.y, id: build.id, type } : null;
   const keys = probe ? [...new Set(links(game.towers, probe).map((i) => i.k))] : [];
   const coverage = probe ? game.path.filter((p) => sees(probe, p.x, p.y)).length : undefined;
-  hint.classList.toggle('right', !!cell && cell.x < 3);
-  const hash = [type, !!build, !!build?.id, ...keys, !!touchCell, coverage].join(':');
+  hint.classList.toggle('right', !!cell && cell.x < 4);
+  hint.classList.toggle('south', !!cell && cell.y >= 4);
+  const hash = [
+    type,
+    actor?.id,
+    actor?.level,
+    !!build,
+    !!build?.id,
+    ...keys,
+    !!touchCell,
+    coverage,
+    Math.min(game.gold, TYPES[type].cost),
+  ].join(':');
   if (hintKey === hash) return;
+  const previous = hintKey;
   hintKey = hash;
-  hint.innerHTML = hintHTML(type, !!build, !!build?.id, keys, coverage);
-  if (!probe) hint.querySelector('.detail').dataset.prefix = TYPES[type].pattern + '. ';
-  if (touchCell && probe)
-    hint.querySelector('.detail').textContent =
-      coverage + (coverage === 1 ? ' casilla' : ' casillas') + ' del camino. Toca otra vez para confirmar.';
+  hint.dataset.piece = type;
+  hint.classList.toggle('hover-tip', !build && !actor);
+  hint.classList.toggle('field-tip', !!actor);
+  hint.classList.toggle('targeting', !!probe);
+  hint.innerHTML = actor
+    ? towerTip(actor)
+    : hintHTML(
+        type,
+        !!build,
+        !!build?.id,
+        keys,
+        coverage,
+        game.gold,
+        !!touchCell,
+        build?.id ? build : game.stats({ type }),
+      );
+  if (!build && !actor) {
+    const r = cards[KEYS.indexOf(type)].getBoundingClientRect();
+    hint.style.setProperty('--tip-x', r.x + r.width / 2 + 'px');
+    hint.style.setProperty(
+      '--tip-y',
+      innerHeight - hand.getBoundingClientRect().top + r.height * 0.33 + 23 + 'px',
+    );
+    if (previous && previous.split(':')[0] !== type) fx.phase(hint.querySelector('.pc-info'));
+  }
 }
 function reset() {
   build = null;
@@ -187,21 +305,36 @@ function reset() {
   preview();
   refreshHud();
 }
+let returnToPause = false;
 function show(next) {
-  if (!mode) resumeFocus = document.activeElement;
+  const prior = mode;
+  if (!prior && next) {
+    resumeFocus = document.activeElement;
+    cardHover = '';
+    drag = null;
+    if (!build) fx.appear(hint, false);
+  }
+  if (prior === 'pause' && (isBook(next) || next === 'maps')) returnToPause = true;
+  if (!next || next === 'pause') returnToPause = false;
   mode = next;
-  shade.hidden = !mode;
+  audio.setScene(game.map, game.phase, game.endless, mode);
   $('#game').classList.toggle('in-dialog', !!mode);
-  for (const el of [canvas, $('header'), $('footer'), hint, panel]) el.inert = !!mode;
+  for (const el of [canvas, $('header'), $('footer'), hint, panel, tray, undo, mobileInfo]) el.inert = !!mode;
   if (mode) {
-    modal.classList.toggle('compact', ['pause', 'lost', 'won'].includes(mode));
+    modal.classList.toggle('compact', ['pause', 'confirm'].includes(mode));
+    shade.querySelector('.confetti')?.remove();
+    if (mode === 'won' && !fx.reduced()) shade.insertAdjacentHTML('afterbegin', piecesOfConfetti());
     modal.dataset.screen = mode;
-    modal.innerHTML = modalHTML(game, mode, journal, nextMap);
+    shade.dataset.screen = mode;
+    modal.innerHTML = modalHTML(game, mode, journal, nextMap, audio);
     modal.scrollTop = 0;
-    modal.focus({ preventScroll: true });
-  } else {
-    modal.innerHTML = '';
+  }
+  fx.reveal(shade, modal, prior, mode);
+  if (mode) modal.focus({ preventScroll: true });
+  else {
     resumeFocus?.focus?.({ preventScroll: true });
+    resumeFocus = null;
+    preview();
   }
 }
 function close() {
@@ -209,8 +342,16 @@ function close() {
     reset();
     return;
   }
+  if (mode === 'confirm') {
+    show('maps');
+    return;
+  }
+  if (returnToPause && mode !== 'pause') {
+    show('pause');
+    return;
+  }
   if (!game.mutable) {
-    show(game.phase);
+    if (mode !== game.phase) show(game.phase);
     return;
   }
   show('');
@@ -220,6 +361,9 @@ function switchGame(next) {
   game = next;
   speed = 1;
   stage.setup(game);
+  layoutPreview();
+  stage.draw(0);
+  fx.replaceWorld();
   show('');
   reset();
   persist();
@@ -252,10 +396,11 @@ function processEvents() {
   for (const ev of events) {
     const { type, t, e } = ev;
     stage.event(ev);
-    audio.play(type);
+    audio.play(type, ev);
     if (type === 'place' && t.links.size)
       notice('¡Sinergia! ' + [...t.links].map((k) => PAIRS[k].name).join(' · '));
-    if (type === 'spawn' && FOES[e.type].boss) notice('¡El rey oscuro ha entrado en el tablero!');
+    if (type === 'spawn' && FOES[e.type].boss)
+      notice(e.type === 'king' ? '¡El rey oscuro ha entrado en el tablero!' : '¡Se acerca la dama carmesí!');
     if (type === 'leak' || type === 'freeze') {
       const flash = $('#flash');
       flash.className = '';
@@ -283,7 +428,8 @@ function play() {
     if (!game.freeze() && game.spell) notice('Espera a que llegue el primer enemigo.');
   } else {
     if (!game.towers.length) {
-      notice('Coloca al menos una pieza.');
+      notice('Elige una pieza y colócala en el tablero.');
+      fx.deal(cards, 48);
       return;
     }
     reset();
@@ -339,12 +485,30 @@ function pick(p, repeat = false) {
   }
 }
 function command(cmd) {
+  if (cmd === 'undo' && !mode && game.undo()) {
+    reset();
+    processEvents();
+    persist();
+    return;
+  }
+  if (cmd === 'reroll' && mode === 'gift' && game.reroll()) {
+    show('gift');
+    processEvents();
+    persist();
+    return;
+  }
   if (cmd === 'endless' && game.enterEndless()) {
+    stage.lightWorld();
     show('');
     reset();
     persist();
     processEvents();
+    fx.replaceWorld();
     notice('∞  Modo infinito · ' + game.incoming.title);
+    return;
+  }
+  if (cmd === 'mute') {
+    toggleAudio();
     return;
   }
   if (cmd === 'retryEndless') {
@@ -370,7 +534,10 @@ function command(cmd) {
     cell = null;
     preview();
   }
-  if (cmd === 'priority') chosen.priority = (chosen.priority + 1) % 3;
+  if (cmd === 'priority') {
+    game.remember();
+    chosen.priority = (chosen.priority + 1) % 4;
+  }
   if (cmd === 'upgrade') game.upgrade(chosen);
   if (cmd === 'sell') {
     if (game.sell(chosen)) reset();
@@ -421,6 +588,8 @@ for (const card of cards) {
   const type = card.dataset.type;
   card.addEventListener('pointerenter', (ev) => {
     if (ev.pointerType !== 'touch') {
+      if (!build && !chosen) audio.play('hover');
+      if (!build) cell = null;
       cardHover = type;
       preview();
     }
@@ -506,8 +675,9 @@ document.addEventListener('click', (ev) => {
   }
   if (gift && game.choose(gift)) {
     show('');
-    notice(GIFTS[gift].name);
     processEvents();
+    fx.fly(button.querySelector('.relic'), tray.querySelector('[data-owned="' + gift + '"] .relic'));
+    notice(GIFTS[gift].name);
     persist();
     return;
   }
@@ -530,9 +700,7 @@ document.addEventListener('click', (ev) => {
       show('wave');
       break;
     case 'audio':
-      audio.toggle();
-      soundIcon();
-      storage.write('gambito.v1.muted', audio.muted);
+      toggleAudio();
       break;
     case 'speed':
       cycleSpeed();
@@ -559,7 +727,7 @@ document.addEventListener('keydown', (ev) => {
       return;
     }
     if (ev.key === 'Tab') {
-      const list = [...modal.querySelectorAll('button:not(:disabled)')];
+      const list = [...modal.querySelectorAll('button:not(:disabled),input:not(:disabled),summary')];
       const first = list[0],
         last = list.at(-1),
         active = document.activeElement;
@@ -578,6 +746,7 @@ document.addEventListener('keydown', (ev) => {
     play();
     return;
   }
+  if (k === 'z') command('undo');
   if (k === 's') show('pairs');
   if (k === 'm') show('maps');
   if (k === 'p') show('pause');
@@ -602,13 +771,21 @@ document.addEventListener('keydown', (ev) => {
     pick(cell, ev.shiftKey);
   }
 });
-window.addEventListener('resize', () => stage.resize());
+window.addEventListener('resize', () => {
+  stage.resize();
+  layoutPreview();
+  wavePreview(game.phase === 'fight');
+  hintKey = '';
+  preview();
+  if (mode) stage.draw(0);
+});
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) {
-    audio.forest.pause();
+    audio.hide();
     if (!mode && game.phase === 'fight') show('pause');
   } else if (audio.ctx) audio.open();
 });
+layoutPreview();
 refreshHud();
 if (!game.mutable) show(game.phase);
 let last = performance.now(),
@@ -637,4 +814,7 @@ function loop(now) {
   requestAnimationFrame(loop);
 }
 stage.draw(0);
+const arrival = $('#arrival');
+fx.animate(arrival, [{ opacity: 1 }, { opacity: 0 }], 285, 0, 'ease-out', () => arrival.remove());
+fx.deal(document.querySelectorAll('header > *,#hand .card,#action'), 43, 35);
 requestAnimationFrame(loop);

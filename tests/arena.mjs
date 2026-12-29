@@ -14,7 +14,20 @@ export function seeded(seed) {
 }
 
 const value = { knight: 1.55, rook: 1.09, bishop: 1.03, queen: 1 };
-const priority = ['bond', 'wind', 'steel', 'forge', 'aim', 'tax', 'frost', 'vigor', 'coin'];
+const priority = [
+  'bond',
+  'wind',
+  'steel',
+  'forge',
+  'aim',
+  'tax',
+  'frost',
+  'flame',
+  'spear',
+  'guard',
+  'vigor',
+  'coin',
+];
 const cache = new Map();
 function boardWeights(g) {
   if (cache.has(g.map)) return cache.get(g.map);
@@ -31,8 +44,9 @@ function boardWeights(g) {
 }
 
 export function invest(g, profile, rand) {
-  if (profile === 'passive' || (profile === 'hold' && g.endless)) return;
+  if ((profile === 'passive' && g.towers.length > 0) || (profile === 'hold' && g.endless)) return;
   const pure = KEYS.includes(profile);
+  const planner = profile === 'planner';
   const easy = profile === 'casual';
   const random = profile === 'random';
   const moves = [];
@@ -46,11 +60,23 @@ export function invest(g, profile, rand) {
       const buffs = existing ? existing.links.size : new Set(links(g.towers, t).map((l) => l.k)).size;
       const price = existing ? g.cost(existing) : TYPES[t.type].cost;
       const v = coverage * value[t.type] + buffs * (easy ? 1 : 1.65) + (existing?.level || 0) * 0.33;
-      const merit = random ? rand() : v * (easy ? 0.54 + 0.91 * rand() : 0.94 + 0.14 * rand());
+      const planned =
+        (coverage * value[t.type] + buffs * 2 + (existing?.level || 0) * 0.64) *
+        (t.type === 'queen' ? 0.77 : t.type === 'knight' ? 1.18 : t.type === 'bishop' ? 1.18 : 1.14) *
+        (0.9 + rand() * 0.21);
+      const merit = planner
+        ? planned
+        : random
+          ? rand()
+          : v * (easy ? 0.54 + 0.91 * rand() : 0.94 + 0.14 * rand());
       top = Math.max(merit, top);
       if (g.gold >= price && (!choice || merit > choice.merit)) choice = { t, existing, merit };
     }
-    if (!choice || choice.merit < top * (random ? 0.01 : easy ? 0.68 : 0.74)) break;
+    if (
+      !choice ||
+      (g.towers.length > 0 && choice.merit < top * (random ? 0.01 : planner ? 0.46 : easy ? 0.6 : 0.64))
+    )
+      break;
     const { t, existing } = choice;
     if (existing) {
       if (!g.upgrade(existing)) throw Error('Upgrade rejected');

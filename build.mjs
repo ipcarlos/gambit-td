@@ -1,4 +1,5 @@
-import { build } from 'esbuild';
+import { wordmark } from './src/iconography.js';
+import { build, transform } from 'esbuild';
 import { readFile, mkdir, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { watch } from 'node:fs';
@@ -16,7 +17,8 @@ async function compile() {
     loader: { '.mp3': 'dataurl' },
     legalComments: 'inline',
   });
-  let css = await readFile('src/ui.css', 'utf8');
+  const sheets = ['ui', 'styles/pieces', 'styles/rewards', 'styles/pause', 'styles/atlas', 'styles/handbook'];
+  let css = (await Promise.all(sheets.map((s) => readFile('src/' + s + '.css', 'utf8')))).join('\n');
   for (const [full, path] of css.matchAll(/url\(['"]?([^'")]+)['"]?\)/g)) {
     const mime = path.endsWith('.woff2') ? 'font/woff2' : 'image/webp';
     css = css.replaceAll(
@@ -25,12 +27,19 @@ async function compile() {
     );
   }
   if (/url\((?!data:)/.test(css)) throw Error('Se encontró un recurso externo en el CSS.');
+  const style = await transform(css, {
+    loader: 'css',
+    minify: true,
+    target: ['safari16.4', 'chrome112', 'firefox121'],
+  });
+  if (style.warnings.length) throw Error(style.warnings[0].text);
   const doc = (await readFile('src/index.html', 'utf8'))
-    .replace('/*STYLES*/', () => css)
+    .replace('/*STYLES*/', () => style.code)
+    .replace('<!--LOGO-->', () => wordmark.replace(/(id="|href="#|url\(#)/g, '$1entrance-'))
     .replace('/*SCRIPT*/', () => js.text.replaceAll('</script', '<\\/script'));
   await mkdir('dist', { recursive: true });
   let licenses = '';
-  for (const pkg of ['three','@fontsource-variable/signika-negative', '@fontsource/lilita-one'])
+  for (const pkg of ['three', '@fontsource-variable/signika-negative', '@fontsource/lilita-one'])
     licenses += pkg + '\n' + (await readFile('node_modules/' + pkg + '/LICENSE', 'utf8')) + '\n';
   await writeFile('dist/LICENCIAS.txt', licenses);
   await writeFile('dist/index.html', doc + '\n<!--\n' + licenses.replaceAll('--', '—') + '\n-->\n');
@@ -39,7 +48,7 @@ async function compile() {
 await compile();
 if (dev) {
   let timer;
-  for (const dir of ['src', 'assets'])
+  for (const dir of ['src', 'src/styles', 'src/world', 'assets'])
     watch(dir, () => {
       clearTimeout(timer);
       timer = setTimeout(() => compile().catch(console.error), 100);

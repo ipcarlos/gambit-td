@@ -1,5 +1,5 @@
-import { WAVES, FOES, wave, assault } from './waves.js';
-export { WAVES, FOES, wave, assault } from './waves.js';
+import { WAVES, CLASSIC, FOES, wave, assault, rewardAt } from './waves.js';
+export { WAVES, CLASSIC, FOES, wave, assault, rewardAt } from './waves.js';
 // The combat model deliberately has no DOM, rendering or wall clock dependencies.
 export const SIZE = 8,
   MAX_HP = 20;
@@ -80,6 +80,12 @@ export const GIFTS = {
   aim: { name: 'Cazadores', info: 'Infliges un 35 % más de daño a los jefes.', icon: 'target' },
   bond: { name: 'Pacto de honor', info: 'Las piezas con sinergia ganan un 18 % de daño.', icon: 'link' },
   tax: { name: 'Tributo', info: 'Cada enemigo derrotado deja 2 de oro extra.', icon: 'gold' },
+  spear: { name: 'Primer golpe', info: 'Un 35 % más de daño contra enemigos con al menos el 80 % de vida.' },
+  flame: { name: 'Ascuas', info: 'Un 45 % más de daño contra enemigos por debajo del 25 % de vida.' },
+  guard: {
+    name: 'Último escudo',
+    info: 'El primer enemigo que se escape en cada oleada te quita hasta 2 vidas menos.',
+  },
 };
 export const MAPS = [
   {
@@ -92,14 +98,9 @@ export const MAPS = [
       [1, 6],
       [7, 6],
     ],
-    start: [
-      [2, 2],
-      [6, 4],
-      [3, 5],
-    ],
   },
   {
-    name: 'El recodo',
+    name: 'El recodo helado',
     turns: [
       [0, 5],
       [2, 5],
@@ -110,14 +111,9 @@ export const MAPS = [
       [4, 6],
       [7, 6],
     ],
-    start: [
-      [3, 3],
-      [1, 2],
-      [5, 5],
-    ],
   },
   {
-    name: 'Paso del alfil',
+    name: 'La forja del alfil',
     turns: [
       [0, 2],
       [1, 2],
@@ -127,11 +123,6 @@ export const MAPS = [
       [5, 1],
       [5, 4],
       [7, 4],
-    ],
-    start: [
-      [4, 4],
-      [2, 3],
-      [6, 6],
     ],
   },
 ];
@@ -186,7 +177,7 @@ export function links(towers, t) {
   }
   return result;
 }
-const targets = ['Primero', 'Más vida', 'Más rápido'];
+const targets = ['Primero', 'Más vida', 'Más rápido', 'Apoyo'];
 const direction = (t, e) => Math.sign(e.cx - t.x) + 3 * Math.sign(e.cy - t.y);
 export class Game {
   constructor(map = 0, save = null, random = Math.random) {
@@ -205,12 +196,22 @@ export class Game {
     this.units = [];
     this.events = [];
     this.serial = 0;
-    this.towers = MAPS[map].start.map(([x, y], i) => this.create(KEYS[i], x, y, 0));
+    this.towers = [];
+    this.goal = WAVES;
+    this.rerolls = 2;
+    this.round = { kills: 0, gold: 0, loss: 0 };
+    this.snapshots = [];
+    if (save && !save.goal && save.n === 1 && save.gold === 220 && !save.towers?.some((t) => t.spent > 0))
+      save = null;
     if (save) {
       for (const field of ['n', 'hp', 'gold', 'kills', 'escaped', 'serial']) {
         if (!Number.isSafeInteger(save[field]) || save[field] < 0) throw new Error('Partida dañada');
         this[field] = save[field];
       }
+      this.goal = save.goal ?? CLASSIC;
+      this.rerolls = save.rerolls ?? 2;
+      if (![WAVES, CLASSIC].includes(this.goal) || ![0, 1, 2].includes(this.rerolls))
+        throw Error('Formato de partida no compatible');
       this.perks = [...save.perks];
       this.choices = [...save.choices];
       this.towers = save.towers.map((t) => ({ ...t }));
@@ -218,13 +219,19 @@ export class Game {
       if (
         this.n < 1 ||
         save.map !== map ||
-        (save.crowned && this.n !== WAVES) ||
-        (this.choices.length && (this.n > WAVES || save.crowned)) ||
+        (save.crowned && this.n !== this.goal) ||
+        (this.choices.length && (this.n > this.goal || save.crowned)) ||
         this.hp < 1 ||
         this.hp > MAX_HP ||
         cells.size !== this.towers.length ||
+        new Set(this.towers.map((t) => t.id)).size !== this.towers.length ||
         [...this.choices, ...this.perks].some((k) => !Object.hasOwn(GIFTS, k)) ||
-        this.perks.length > 4 ||
+        this.perks.length > (this.goal === CLASSIC ? 4 : 7) ||
+        new Set(this.perks).size !== this.perks.length ||
+        (this.choices.length &&
+          (this.choices.length !== 3 ||
+            new Set(this.choices).size !== 3 ||
+            this.choices.some((c) => this.perks.includes(c)))) ||
         this.towers.some(
           (t) =>
             !KEYS.includes(t.type) ||
@@ -232,14 +239,18 @@ export class Game {
             this.road.has(key(t.x, t.y)) ||
             ![1, 2, 3].includes(t.level) ||
             !Number.isSafeInteger(t.spent) ||
-            ![0, 1, 2].includes(t.priority),
+            t.spent < 0 ||
+            !Number.isSafeInteger(t.id) ||
+            t.id < 1 ||
+            t.id > this.serial ||
+            ![0, 1, 2, 3].includes(t.priority),
         )
       )
         throw new Error('Partida dañada');
       if (this.choices.length) this.phase = 'gift';
       if (save.crowned) this.phase = 'won';
     }
-    this.incoming = assault(this.n, this.map);
+    this.incoming = assault(this.n, this.map, this.goal);
     this.frozen = 0;
     this.spell = false;
     this.elapsed = 0;
@@ -259,6 +270,8 @@ export class Game {
     return {
       map,
       n,
+      goal: this.goal,
+      rerolls: this.rerolls,
       hp,
       gold,
       kills,
@@ -270,19 +283,22 @@ export class Game {
       ...(this.phase === 'won' ? { crowned: true } : {}),
     };
   }
+  schedule(n = this.n) {
+    return wave(n, this.map, this.goal);
+  }
   get endless() {
-    return this.n > WAVES;
+    return this.n > this.goal;
   }
   get cleared() {
-    return this.phase === 'won' ? WAVES : this.n - 1;
+    return this.phase === 'won' ? this.goal : this.n - 1;
   }
   enterEndless() {
-    if (this.n !== WAVES || this.phase !== 'won') return false;
+    if (this.n !== this.goal || this.phase !== 'won') return false;
     this.hp = MAX_HP;
     this.gold += 85;
-    this.n = WAVES + 1;
+    this.n = this.goal + 1;
     this.phase = 'build';
-    this.incoming = assault(this.n, this.map);
+    this.incoming = assault(this.n, this.map, this.goal);
     this.event('endless');
     return true;
   }
@@ -309,21 +325,40 @@ export class Game {
     for (const t of this.towers) {
       t.links = new Set(links(this.towers, t).map((l) => l.k));
       for (const k of t.links) this.active.add(k);
-      const base = TYPES[t.type];
-      const factor = [1, 1.82, 3.15][t.level - 1];
-      t.damage = Math.round(
-        base.damage *
-          factor *
-          (t.links.has('power') ? 1.25 : 1) *
-          (this.has('steel') ? 1.15 : 1) *
-          (this.has('bond') && t.links.size ? 1.18 : 1),
-      );
-      t.delay = base.delay / (t.links.has('haste') ? 1.25 : 1) / (this.has('wind') ? 1.15 : 1);
+      Object.assign(t, this.stats(t));
     }
+  }
+  stats({ type, level = 1, links = new Set() }) {
+    const base = TYPES[type],
+      factor = [1, 1.82, 3.15][level - 1];
+    const damage = Math.round(
+      base.damage *
+        factor *
+        (links.has('power') ? 1.25 : 1) *
+        (this.has('steel') ? 1.15 : 1) *
+        (this.has('bond') && links.size ? 1.18 : 1),
+    );
+    const delay = base.delay / (links.has('haste') ? 1.25 : 1) / (this.has('wind') ? 1.15 : 1);
+    return { damage, delay };
+  }
+  remember() {
+    if (this.phase !== 'build') return;
+    if (this.snapshots.length >= 32) this.snapshots.shift();
+    this.snapshots.push(this.save());
+  }
+  undo() {
+    if (this.phase !== 'build' || !this.snapshots.length) return false;
+    const s = this.snapshots.pop();
+    this.gold = s.gold;
+    this.towers = s.towers;
+    this.connect();
+    this.event('undo');
+    return true;
   }
   place(type, x, y) {
     if (!this.mutable || !KEYS.includes(type) || !this.free(x, y) || this.gold < TYPES[type].cost)
       return null;
+    this.remember();
     const t = this.create(type, x, y, TYPES[type].cost);
     this.gold -= t.spent;
     this.towers.push(t);
@@ -333,6 +368,7 @@ export class Game {
   }
   move(t, x, y) {
     if (this.phase !== 'build' || !this.towers.includes(t) || !this.free(x, y)) return false;
+    this.remember();
     t.x = x;
     t.y = y;
     this.connect();
@@ -346,6 +382,7 @@ export class Game {
   }
   upgrade(t) {
     if (!this.mutable || !this.towers.includes(t) || this.gold < this.cost(t)) return false;
+    this.remember();
     const cost = this.cost(t);
     t.level++;
     t.spent += cost;
@@ -360,6 +397,7 @@ export class Game {
   sell(t) {
     if (!this.mutable || !this.towers.includes(t)) return false;
     if (this.towers.length === 1 && this.gold + this.refund(t) < TYPES.rook.cost) return false;
+    this.remember();
     this.gold += this.refund(t);
     this.towers.splice(this.towers.indexOf(t), 1);
     this.connect();
@@ -372,8 +410,10 @@ export class Game {
   start() {
     if (this.phase !== 'build' || !this.towers.length) return false;
     this.phase = 'fight';
-    this.incoming = assault(this.n, this.map);
-    this.queue = wave(this.n, this.map);
+    this.round = { kills: 0, loss: 0, gold: 0 };
+    this.snapshots.length = 0;
+    this.incoming = assault(this.n, this.map, this.goal);
+    this.queue = this.schedule();
     this.count = this.queue.length;
     this.spawnIn = 0;
     this.elapsed = 0;
@@ -396,7 +436,7 @@ export class Game {
   spawn() {
     const type = this.queue.shift(),
       stats = FOES[type];
-    const hp = Math.round(this.incoming.hp * stats.hp);
+    const hp = Math.round(this.incoming.hp * stats.hp * (stats.boss ? this.incoming.bossFactor : 1));
     const e = {
       id: ++this.serial,
       type,
@@ -408,14 +448,17 @@ export class Game {
       slow: 0,
       rate: 1,
       mark: 0,
+      shielded: false,
+      strides: 0,
+      warning: 0,
+      dash: 0,
       flash: 0,
       ...position(this.path, -0.57),
     };
     this.units.push(e);
     this.event('spawn', { e });
     this.spawnIn =
-      (type === 'king' ? this.incoming.royalGap : this.incoming.gap) +
-      (this.queue.length % 6 === 0 ? 0.45 : 0);
+      (stats.boss ? this.incoming.royalGap : this.incoming.gap) + (this.queue.length % 6 === 0 ? 0.45 : 0);
   }
   hit(t, e, critical, scale = 1) {
     const stats = FOES[e.type],
@@ -426,7 +469,10 @@ export class Game {
         (siege ? 1.45 : 1 - (stats.armor || 0)) *
         (e.mark > 0 ? 1.3 : 1) *
         (critical ? 2 : 1) *
-        (stats.boss && this.has('aim') ? 1.35 : 1),
+        (stats.boss && this.has('aim') ? 1.35 : 1) *
+        (e.shielded ? 0.76 : 1) *
+        (this.has('spear') && e.hp >= 0.8 * e.max ? 1.35 : 1) *
+        (this.has('flame') && e.hp < 0.25 * e.max ? 1.45 : 1),
     );
     e.hp -= damage;
     e.flash = 0.11;
@@ -443,6 +489,8 @@ export class Game {
     if (e.hp <= 0) {
       const reward = stats.gold + (this.has('tax') ? 2 : 0);
       this.gold += reward;
+      this.round.gold += reward;
+      this.round.kills++;
       this.kills++;
       this.event('kill', { e, reward });
     }
@@ -450,7 +498,18 @@ export class Game {
   fire(t) {
     const pool = this.units.filter((e) => e.hp > 0 && inside(e.cx, e.cy) && sees(t, e.cx, e.cy));
     if (!pool.length) return;
-    const score = (e) => (t.priority === 1 ? e.hp : t.priority === 2 ? e.speed : e.d);
+    const score = (e) =>
+      t.priority === 3
+        ? FOES[e.type].support
+          ? 2
+          : FOES[e.type].boss
+            ? 1
+            : 0
+        : t.priority === 1
+          ? e.hp
+          : t.priority === 2
+            ? e.speed * (e.dash > 0 ? 2.45 : 1)
+            : e.d;
     pool.sort((a, b) => score(b) - score(a) || b.d - a.d);
     const enemies = [pool[0]],
       dirs = new Set([direction(t, pool[0])]);
@@ -470,8 +529,8 @@ export class Game {
     enemies.forEach((e, i) => this.hit(t, e, critical, i > 0 && t.type === 'rook' ? 0.58 : 1));
   }
   loss(type) {
-    if (type === 'king' && this.n === WAVES) return 10;
-    if (type === 'king' && this.endless) return 8;
+    if (FOES[type].boss && this.n === this.goal) return 10;
+    if (FOES[type].boss && this.endless) return 8;
     return FOES[type].loss;
   }
   tick(dt) {
@@ -485,23 +544,47 @@ export class Game {
       e.mark -= dt;
       e.flash -= dt;
       if (e.slow <= 0) e.rate = 1;
-      if (e.stun <= 0 && this.frozen === 0) e.d += dt * e.speed * e.rate;
+      e.shielded = false;
+      if (e.type === 'empress' && this.frozen === 0 && e.stun <= 0) {
+        if (e.warning > 0) {
+          e.warning = Math.max(0, e.warning - dt);
+          if (!e.warning) {
+            e.dash = 1.35;
+            this.event('dash', { e });
+          }
+        } else if (e.dash > 0) e.dash = Math.max(0, e.dash - dt);
+        else if (e.strides < 2 && e.hp / e.max <= (2 - e.strides) / 3) {
+          e.strides++;
+          e.warning = 0.72;
+          this.event('warning', { e });
+        }
+      }
+      if (e.stun <= 0 && this.frozen === 0) e.d += dt * e.speed * e.rate * (e.dash > 0 ? 2.45 : 1);
       const pos = position(this.path, e.d);
       e.x = pos.x;
       e.y = pos.y;
       e.cx = Math.round(e.x);
       e.cy = Math.round(e.y);
       if (e.d >= this.path.length - 0.44) {
-        this.hp = Math.max(0, this.hp - this.loss(e.type));
+        const blocked = this.has('guard') && !this.round.guard;
+        const loss = Math.max(0, this.loss(e.type) - (blocked ? 2 : 0));
+        if (blocked) this.round.guard = true;
+        this.hp = Math.max(0, this.hp - loss);
         this.escaped++;
+        this.round.loss += loss;
         e.hp = 0;
-        this.event('leak', { e });
+        this.event('leak', { e, blocked, loss });
         if (!this.hp) {
           this.phase = 'lost';
           this.event('lost');
           return;
         }
       }
+    }
+    for (const healer of this.units) {
+      if (healer.type !== 'herald' || healer.hp <= 0 || healer.stun > 0 || this.frozen > 0) continue;
+      for (const e of this.units)
+        if (e.type !== 'herald' && Math.abs(e.d - healer.d) < 1.9) e.shielded = true;
     }
     for (const t of this.towers) {
       t.cd -= dt;
@@ -513,23 +596,32 @@ export class Game {
   finish() {
     this.frozen = 0;
     this.spell = false;
-    if (this.n === WAVES) {
+    if (this.n === this.goal) {
       this.phase = 'won';
       this.event('won');
       return;
     }
-    const bonus = 40 + 3 * Math.min(this.n, WAVES);
+    const bonus = this.goal === CLASSIC ? 40 + 3 * Math.min(this.n, CLASSIC) : 32 + Math.min(this.n, 30);
     this.gold += bonus;
     this.phase = 'build';
-    if (this.n < WAVES && this.n % 3 === 0) {
+    if (rewardAt(this.n, this.goal)) {
       const deck = Object.keys(GIFTS).filter((k) => !this.has(k));
       while (this.choices.length < 3)
         this.choices.push(deck.splice(Math.floor(this.random() * deck.length), 1)[0]);
       this.phase = 'gift';
     }
     this.n++;
-    this.incoming = assault(this.n, this.map);
+    this.incoming = assault(this.n, this.map, this.goal);
     this.event('finish', { bonus });
+  }
+  reroll() {
+    if (this.phase !== 'gift' || !this.rerolls) return false;
+    const deck = Object.keys(GIFTS).filter((k) => !this.has(k) && !this.choices.includes(k));
+    if (deck.length < 3) return false;
+    this.choices = this.choices.map(() => deck.splice(Math.floor(this.random() * deck.length), 1)[0]);
+    this.rerolls--;
+    this.event('reroll');
+    return true;
   }
   choose(id) {
     if (this.phase !== 'gift' || !this.choices.includes(id)) return false;

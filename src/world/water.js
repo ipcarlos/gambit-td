@@ -1,8 +1,8 @@
 import * as T from 'three';
-import {seedRandom, TAU} from '../models.js';
-import {Clay,blend} from './sculpt.js';
+import { seedRandom, TAU } from '../models.js';
+import { Clay, blend } from './sculpt.js';
 
-const vertex=`
+const vertex = `
  varying vec2 stream;
  varying vec3 worldPos;
  varying vec3 tint;
@@ -12,7 +12,7 @@ const vertex=`
    tint=color;
    gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
  }`;
-const fragment=`
+const fragment = `
  varying vec2 stream;
  varying vec3 worldPos;
  varying vec3 tint;
@@ -61,50 +61,78 @@ const fragment=`
    gl_FragColor=vec4(col,1.);
    #include <colorspace_fragment>
  }`;
-export function makeWater(parent,land,wind){
- const {t,river,waterY,wide}=land, hot=t.id==='forge';
- const water=new Clay(),uv=[];
- const step=.065,length=295;
- let prevY=0,d=0;
- for(let j=0;j<=length;j++) {
-    const z=-10+j*step, y=waterY(z);
-    if(j)d+=Math.hypot(step,y-prevY);
-    prevY=y;
-    for(let i=0;i<9;i++){
-      const lateral=(i-4)/4;
-      const amp=lateral*wide(z);
-      const k=water.v(river(z)+amp,y,z,blend(t.water,t.foam,.085*Math.cos(z*.99+amp*1.3)+.12));
-      uv.push(lateral,d);
-      if(j&&i)water.quad(k-10,k-1,k,k-9);
+export function makeWater(parent, land, wind) {
+  const { t, river, waterY, wide } = land,
+    hot = t.id === 'forge';
+  const water = new Clay(),
+    uv = [];
+  const step = 0.065,
+    length = 295;
+  let prevY = 0,
+    d = 0;
+  for (let j = 0; j <= length; j++) {
+    const z = -10 + j * step,
+      y = waterY(z);
+    if (j) d += Math.hypot(step, y - prevY);
+    prevY = y;
+    for (let i = 0; i < 9; i++) {
+      const lateral = (i - 4) / 4;
+      const amp = lateral * wide(z);
+      const k = water.v(
+        river(z) + amp,
+        y,
+        z,
+        blend(t.water, t.foam, 0.085 * Math.cos(z * 0.99 + amp * 1.3) + 0.12),
+      );
+      uv.push(lateral, d);
+      if (j && i) water.quad(k - 10, k - 1, k, k - 9);
     }
- }
- const mat=new T.ShaderMaterial({vertexShader:vertex,fragmentShader:fragment,
-  uniforms:{time:wind,foam:{value:new T.Color(t.foam)},deep:{value:new T.Color(hot?0xd1261d:0x0348b1)},lava:{value:hot?1:0}},
-  vertexColors:true,side:T.DoubleSide});
- const obj=water.mesh(parent,{material:mat,cast:false,receive:false});
- obj.geometry.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
+  }
+  const mat = new T.ShaderMaterial({
+    vertexShader: vertex,
+    fragmentShader: fragment,
+    uniforms: {
+      time: wind,
+      foam: { value: new T.Color(t.foam) },
+      deep: { value: new T.Color(hot ? 0xd1261d : 0x0348b1) },
+      lava: { value: hot ? 1 : 0 },
+    },
+    vertexColors: true,
+    side: T.DoubleSide,
+  });
+  const obj = water.mesh(parent, { material: mat, cast: false, receive: false });
+  obj.geometry.setAttribute('uv', new T.Float32BufferAttribute(uv, 2));
 }
-export function ripplePoints(parent,land,wind) {
- const {t,river,waterY,wide}=land;
- const hot=t.id==='forge';
- const rand=seedRandom(222);
- const count=82;
- const xyz=new Float32Array(count*3);
- const vel=Array.from({length:count},()=>[rand()*TAU,rand(),rand()]);
- const buffer=new T.BufferGeometry();
- buffer.setAttribute('position',new T.BufferAttribute(xyz,3));
- const mat=new T.PointsMaterial({color:t.foam,transparent:true,opacity:.81,size:.065,sizeAttenuation:true,depthWrite:false});
- const points=new T.Points(buffer,mat);points.frustumCulled=false;parent.add(points);
- return ()=>{
-   const time=wind.value;
-   for(let i=0;i<count;i++){
-     const [a,b,c]=vel[i],pulse=(time*(hot?.53:1.55)+b)%1;
-     const z=-2.21+.53*pulse+.18*c;
-     xyz[3*i]=river(z)+wide(z)*.86*Math.cos(a);
-     xyz[3*i+1]=waterY(z)+.055+(hot?.67:.28)*(c+.31)*Math.sin(Math.PI*pulse);
-     xyz[3*i+2]=z;
-   }
-   buffer.attributes.position.needsUpdate=true;
- };
+export function ripplePoints(parent, land, wind) {
+  const { t, river, waterY, wide } = land;
+  const hot = t.id === 'forge';
+  const rand = seedRandom(222);
+  const count = 82;
+  const xyz = new Float32Array(count * 3);
+  const vel = Array.from({ length: count }, () => [rand() * TAU, rand(), rand()]);
+  const buffer = new T.BufferGeometry();
+  buffer.setAttribute('position', new T.BufferAttribute(xyz, 3));
+  const mat = new T.PointsMaterial({
+    color: t.foam,
+    transparent: true,
+    opacity: 0.81,
+    size: 0.065,
+    sizeAttenuation: true,
+    depthWrite: false,
+  });
+  const points = new T.Points(buffer, mat);
+  points.frustumCulled = false;
+  parent.add(points);
+  return () => {
+    const time = wind.value;
+    for (let i = 0; i < count; i++) {
+      const [a, b, c] = vel[i],
+        pulse = (time * (hot ? 0.53 : 1.55) + b) % 1;
+      const z = -2.21 + 0.53 * pulse + 0.18 * c;
+      xyz[3 * i] = river(z) + wide(z) * 0.86 * Math.cos(a);
+      xyz[3 * i + 1] = waterY(z) + 0.055 + (hot ? 0.67 : 0.28) * (c + 0.31) * Math.sin(Math.PI * pulse);
+      xyz[3 * i + 2] = z;
+    }
+    buffer.attributes.position.needsUpdate = true;
+  };
 }
-

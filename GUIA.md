@@ -1,0 +1,82 @@
+# Gambit TD
+
+Defiende un castillo con piezas de ajedrez sobre un tablero de ocho por ocho. Cada mundo tiene una campaña de 30 oleadas y un modo infinito que se abre al ganar.
+
+## Jugar
+
+Abre [Gambit TD](https://carlosizquierdo.es/gambit-td/) o su [espejo en GitHub Pages](https://ipcarlos.github.io/gambit-td/). Puedes descargar el [HTML completo](https://github.com/ipcarlos/gambit-td/raw/refs/heads/gh-pages/index.html) y abrirlo sin conexión en un navegador con WebGL 2.
+
+1. Elige un mundo. Empiezas con 20 vidas, 220 de oro y el tablero vacío. El portal rojo indica la entrada y las flechas llevan hasta el castillo.
+2. Elige una carta y una casilla libre. El color muestra el alcance. Los círculos señalan las casillas del camino en las que esa pieza puede acertar. Arrastra la carta o pulsa para colocar. En móvil, el primer toque muestra el alcance y el segundo confirma.
+3. Pulsa una pieza para mejorarla hasta el nivel 3, elegir objetivos o venderla por el 75 % de lo invertido. Entre oleadas puedes moverla gratis y deshacer los últimos cambios de esa preparación.
+4. Consulta **Oleada** para ver el ejército que llega. Al iniciar, las piezas disparan automáticamente y puedes seguir comprando y mejorando. **Congelar** detiene durante tres segundos tanto el avance como la entrada de enemigos. Solo puedes usarlo una vez por oleada.
+5. Cada cinco oleadas aparece al menos un jefe. En la última, prepara la defensa para un rey y una dama. Cada uno resta 10 vidas si escapa.
+
+**Un primer experimento** es colocar una torre en C6 y un alfil en D6 en el Bosque de los reyes. Juntos disparan más rápido. Mueve la torre de C6 a C4 y compara el alcance. Puedes deshacer los cambios con Z hasta iniciar la oleada.
+
+## Reliquias e infinito
+
+Elige una de tres reliquias al superar las oleadas 3, 7, 11, 15, 19, 23 y 27. Tienes dos cambios de oferta por partida. Los iconos bajo la fila de controles abren el inventario. Algunas reliquias, como Tesoro real, se cobran al elegirlas. Otras, como Tributo, surten efecto en cada baja.
+
+Una victoria vale una corona. Con 10 vidas o más recibes dos. Para obtener las tres evita que escape ningún rival, incluso si un escudo absorbe el daño.
+
+**Seguir en infinito** conserva todas las piezas y reliquias, repone las 20 vidas y añade 85 de oro. Desde la oleada 31 se alternan formaciones cada vez más fuertes. El récord cuenta oleadas completas. Si caes, puedes repetir el infinito desde el inicio con la formación ganadora más reciente.
+
+Las campañas antiguas en curso conservan sus 15 oleadas. Si quieres jugar las 30, elige **Reiniciar campaña** en Mundos. La nueva partida reemplaza el progreso de esa campaña y mantiene las victorias, los récords y las partidas infinitas.
+
+## Piezas
+
+| Carta | Oro | Alcance | Efecto |
+| --- | ---: | --- | --- |
+| Torre | 80 | Fila y columna | Atraviesa hasta tres enemigos en la misma dirección. El segundo y el tercero reciben el 58 % del daño. |
+| Alfil | 100 | Las cuatro diagonales | Ralentiza un 35 % durante 1,6 s. |
+| Caballo | 120 | Dos casillas y una perpendicular | Asesta un golpe fuerte y aturde. |
+| Dama | 200 | Fila, columna y diagonales | Puede disparar en tres direcciones distintas a la vez. |
+
+Cada casilla se evalúa con las reglas geométricas de la pieza. Enemigos y aliados dejan pasar los proyectiles. El caballo solo cubre los destinos de la L. Los espectros resisten las ralentizaciones y los aturdimientos de las piezas. Los bastiones, los reyes y las damas enemigas llevan armadura. Los alfiles guardianes reducen un 24 % el daño de los compañeros cercanos. Usa la prioridad **Apoyo** para atacarlos antes. La dama carmesí acelera al perder un tercio y dos tercios de su salud.
+
+## Sinergias
+
+Dos piezas diferentes que se tocan por un lado o una esquina activan un vínculo dorado. Una misma pieza admite varias combinaciones distintas. Repetir la misma pareja junto a ella no multiplica ese efecto. El libro **Sinergias** muestra las combinaciones activas.
+
+| Piezas | Combinación | Resultado para ambas |
+| --- | --- | --- |
+| Torre y alfil | Fuego cruzado | 25 % más de frecuencia de disparo. |
+| Torre y caballo | Rompemuros | Ignoran la armadura y hacen un 45 % más de daño a jefes y blindados. |
+| Torre y dama | Guardia real | 25 % más de daño. |
+| Alfil y caballo | Clavada | Ralentización del 55 % durante 2 s. |
+| Alfil y dama | Jaque | Marcan al enemigo para que reciba un 30 % más de daño de todo el tablero durante 2 s. |
+| Caballo y dama | Ataque doble | Cada tercer ataque de cada pieza inflige daño doble. |
+
+## Controles y progreso
+
+| Tecla | Acción |
+| --- | --- |
+| 1 a 4 | Torre, alfil, caballo y dama |
+| Flechas e Intro | Seleccionar una casilla y actuar |
+| Mayús al colocar | Seguir colocando la misma pieza si queda oro |
+| Espacio | Iniciar la oleada o congelar |
+| V | Alternar entre 1×, 2× y 3× |
+| P | Pausar o continuar |
+| S | Abrir sinergias |
+| M | Cambiar de mundo |
+| Z | Deshacer durante la preparación |
+| Esc | Cancelar la acción, cerrar el menú o pausar |
+
+En Pausa puedes ajustar música, efectos y ambiente por separado. El altavoz silencia la mezcla completa y conserva los niveles.
+
+La defensa se guarda localmente al prepararla. Recargar durante un combate vuelve al inicio de esa oleada. Si el navegador bloquea el almacenamiento local, puedes seguir jugando y la partida solo dura hasta cerrar la pestaña. El archivo local, GitHub Pages y el sitio principal guardan progresos por separado.
+
+## Desarrollo
+
+Se necesita Node.js reciente con npm para recompilar. Desde esta carpeta, ejecuta `npm ci` y después `npm run dev` para servir el juego en el puerto 5187. Al modificar el código o los recursos se reconstruye el HTML. Recarga el navegador para ver los cambios.
+
+- `npm run build` genera `dist/index.html` y las licencias.
+- `npm run balance` compara estrategias automáticas. Para repetir cada estrategia en más partidas, usa por ejemplo `RUNS=64 npm run balance`.
+- `npm test` comprueba el motor con una simulación a 60 pasos por segundo. Incluye una partida ganadora reproducible y otra que acaba en derrota.
+- `node tests/browser.mjs` prueba el archivo compilado en Chromium con Playwright. Admite `--mobile` para la interacción táctil, `--webkit` para WebKit y `--final` para arrancar justo antes del último asalto. Requiere los navegadores correspondientes de Playwright.
+- [src/game.js](src/game.js) concentra el equilibrio, las rutas, los enemigos, los ataques y la economía.
+- [src/models.js](src/models.js), [src/board.js](src/board.js) y [src/scene.js](src/scene.js) contienen los modelos y las animaciones. En WebGL por software se conserva una capa prerenderizada del tablero.
+- [src/main.js](src/main.js), [src/ui.js](src/ui.js) y [src/ui.css](src/ui.css) gestionan los controles y la interfaz.
+- [Diseño e investigación](DISENO.md) explica las decisiones y las fuentes. [Arte](ARTE.md) recoge los recursos generados y sus créditos.
+

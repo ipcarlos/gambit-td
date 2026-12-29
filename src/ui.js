@@ -1,8 +1,12 @@
 import { TYPES, KEYS, FOES, GIFTS, PAIRS, MAPS, Game, WAVES, sees, wave, label } from './game.js';
+import { relics, banner, laurels, sparkles } from './ceremony.js';
+import { isBook, handbook } from './handbook.js';
+import { channels } from './audio.js';
 import { medals } from './journal.js';
-import {paintings,illustration} from './iconography.js';
+import { paintings, illustration } from './iconography.js';
 export const $ = (s) => document.querySelector(s);
 const paths = {
+  lock: '<rect x="4" y="10" width="16" height="12" rx="3"/><path d="M7 10V7a5 5 0 0 1 10 0v3M12 15v2"/>',
   infinity:
     '<path d="M12 12c-2.7-4.4-4.2-5.8-6.3-5.8-5.7 0-5.7 11.6 0 11.6 4.3 0 8.3-11.6 12.6-11.6 5.7 0 5.7 11.6 0 11.6-2.1 0-3.6-1.4-6.3-5.8Z"/>',
   crown: '<path fill="currentColor" stroke="none" d="M2 5l6 5 4-8 4 8 6-5-3 13H5zm3 15h14v2H5z"/>',
@@ -23,16 +27,40 @@ const paths = {
   check: '<path d="M3 13l6 6L21 6"/>',
 };
 export const icon = (id) =>
-  paintings.includes(id) ? illustration(id) : paths[id]
-    ? `<svg aria-hidden="true" viewBox="0 0 24 24" ${['pause', 'play'].includes(id) ? 'fill="currentColor"' : 'fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"'}>${paths[id]}</svg>`
-    : `<i class="art ${id}"></i>`;
-export const portrait = (type) => `<i class="portrait ${type}" aria-hidden="true"></i>`;
+  paintings.includes(id)
+    ? illustration(id)
+    : paths[id]
+      ? `<svg aria-hidden="true" viewBox="0 0 24 24" ${['pause', 'play'].includes(id) ? 'fill="currentColor"' : 'fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"'}>${paths[id]}</svg>`
+      : `<i class="art ${id}"></i>`;
+export const portrait = (type) =>
+  `<i class="portrait ${type}" style="background-image:var(--${type})" aria-hidden="true"></i>`;
+export const relicIcon = (id) =>
+  `<i class="relic" aria-hidden="true" style="background-image:var(--prize-${id})"></i>`;
+function giftHTML(g) {
+  const cards = g.choices
+    .map((id, i) => {
+      const [palette, value, effect] = relics[id];
+      return `<button class="choice" data-gift="${id}" data-dye="${palette}" aria-label="${GIFTS[id].name}. ${GIFTS[id].info}">
+    <span class="relic-stage">${relicIcon(id)}${sparkles}</span>
+    <span class="reward-body"><strong>${GIFTS[id].name}</strong><b>${value}</b><span>${effect}</span></span>
+   </button>`;
+    })
+    .join('');
+  const changes = g.rerolls;
+  return `<div class="reward-screen"><div class="spot-title">
+   <h2 id="modal-heading">Elige una reliquia</h2>
+   <span>Oleada ${g.n - 1} superada</span></div>
+   <div class="choices">${cards}</div>
+   <div class="redraw"><button class="quiet" data-cmd="reroll" ${changes ? '' : 'disabled'}>${icon('reload')} ${changes ? 'Cambiar opciones' : 'Sin cambios'}</button>
+   <small>${changes === 1 ? 'Te queda 1 cambio' : changes ? 'Te quedan ' + changes + ' cambios' : 'Has usado tus 2 cambios'} en esta partida</small></div>
+   </div>`;
+}
 const themes = [
-    ['#56dfff','#1753dc'],
-    ['#9cef44','#12904b'],
-    ['#db90ff','#7828df'],
-    ['#ffe34b','#ef681b']
-  ];
+  ['#56dfff', '#1753dc'],
+  ['#9cef44', '#12904b'],
+  ['#db90ff', '#7828df'],
+  ['#ffe34b', '#ef681b'],
+];
 const close = `<button data-cmd="close" class="close" aria-label="Cerrar">${icon('close')}</button>`;
 const price = (amount) => `<span class="cost">${icon('gold')}${amount}</span>`;
 export const cardHTML = KEYS.map((type, i) => {
@@ -41,42 +69,76 @@ export const cardHTML = KEYS.map((type, i) => {
    <span class="hotkey">${i + 1}</span>${portrait(type)}<h3>${f.name}</h3>
    <div class="price">${icon('gold')}${f.cost}</div></button>`;
 }).join('');
-const description = (
-  type,
-  sub,
-  main,
-  damage,
-  delay,
-) => `<div class="name">${portrait(type)}<div><h3>${TYPES[type].name}</h3><div class="muted">${sub}</div></div></div>
-  <div class="stats"><b>${damage} daño</b><span>${delay.toLocaleString('es-ES', { maximumFractionDigits: 2 })} s / tiro</span></div>
-  <p class="detail">${main}</p>`;
-export function hintHTML(type, active, moving, keys = [], coverage) {
+const pieceShort = {
+  rook: 'Atraviesa a 3 rivales. El segundo y el tercero reciben un 58 % del daño.',
+  bishop: 'Frena un 35 % durante 1,6 s.',
+  knight: 'Aturde al rival al aterrizar durante 0,38 s.',
+  queen: 'Dispara en 3 direcciones a la vez.',
+};
+function statBar(damage, delay) {
+  return `<div class="pc-stats"><span title="Daño por impacto"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20 9 15M6 11l7 7M9 13l10-11h3l-1 6-10 7" stroke="#bc3828" fill="#ff8540" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.6"/></svg><b>${damage}</b> daño</span><span title="Tiempo entre disparos"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="14" r="8" fill="#ceefff" stroke="#1379c3" stroke-width="2.5"/><path d="M10 2h4M12 9v5l3 2M18 7l2-2" stroke="#1379c3" stroke-width="2.5" stroke-linecap="round"/></svg><b>${delay.toLocaleString('es-ES', { maximumFractionDigits: 2 })}</b> s</span></div>`;
+}
+function pieceHead(type, sub, active) {
   const d = TYPES[type];
-  let msg = (moving ? 'Nueva posición. ' : '') + d.skill;
-  if (active && coverage !== undefined)
-    msg = coverage
-      ? 'Cubre ' + coverage + (coverage === 1 ? ' casilla del camino.' : ' casillas del camino.')
-      : 'Esta posición no cubre el camino.';
+  return `<div class="pc-head">${active ? close : ''}<h3>${d.name}</h3><span>${sub}</span></div>`;
+}
+function pieceInfo(type, damage, delay) {
+  return `<div class="pc-info">${diagram(type)}<div>${statBar(damage, delay)}<p>${pieceShort[type]}</p></div></div>`;
+}
+function linkLine(k, clickable = false) {
+  const tag = clickable ? 'button' : 'span';
+  return `<${tag} ${clickable ? 'data-cmd="pairs"' : ''} class="link-label">${icon('link')} ${PAIRS[k].name}</${tag}>`;
+}
+export function hintHTML(
+  type,
+  active,
+  moving,
+  keys = [],
+  coverage,
+  coins = Infinity,
+  touched = false,
+  stats = TYPES[type],
+) {
+  const d = TYPES[type],
+    available = coins >= d.cost || moving;
+  if (coverage !== undefined) {
+    const what =
+      coverage === 0
+        ? 'Sin alcance sobre el camino'
+        : coverage === 1
+          ? '1 casilla del camino'
+          : coverage + ' casillas del camino';
+    return `<div class="coverage">${close}<b>${what}</b>${keys.map((k) => linkLine(k)).join('')}${touched ? '<small>Toca otra vez para confirmar.</small>' : ''}</div>`;
+  }
+  const note = available
+    ? active
+      ? moving
+        ? 'Elige la nueva casilla.'
+        : 'Elige una casilla libre.'
+      : ''
+    : 'Te faltan ' + (d.cost - coins) + ' de oro.';
   return (
-    (active ? close : '') +
-    description(type, d.pattern, msg, d.damage, d.delay) +
-    keys.map((k) => `<div class="link-label">${icon('link')} ${PAIRS[k].name}</div>`).join('') +
-    (active && coverage === undefined ? '<p class="accent muted">Elige una casilla libre.</p>' : '')
+    pieceHead(type, d.pattern, active) +
+    pieceInfo(type, stats.damage, stats.delay) +
+    (note ? `<div class="pc-note">${note}</div>` : '')
+  );
+}
+export function towerTip(t) {
+  return (
+    pieceHead(t.type, label(t.x, t.y) + ' · Nivel ' + t.level, false) +
+    `<div class="field-stats">${statBar(t.damage, t.delay)}${[...t.links].map((k) => linkLine(k)).join('')}</div>`
   );
 }
 export function inspector(g, t) {
   return (
-    close +
-    description(
-      t.type,
-      `${label(t.x, t.y)} · Nivel ${t.level}`,
-      TYPES[t.type].pattern + '. ' + TYPES[t.type].skill,
-      t.damage,
-      t.delay,
-    ) +
-    [...t.links]
-      .map((k) => `<button data-cmd="pairs" class="link-label">${icon('link')} ${PAIRS[k].name}</button>`)
-      .join('') +
+    pieceHead(t.type, label(t.x, t.y) + ' · Nivel ' + t.level, true) +
+    pieceInfo(t.type, t.damage, t.delay) +
+    ([...t.links].length
+      ? `<div class="pc-links">${[...t.links].map((k) => linkLine(k, true)).join('')}</div>`
+      : '') +
+    (t.level < 3
+      ? `<div class="level-preview">Nivel ${t.level + 1} · <strong>${g.stats({ ...t, level: t.level + 1 }).damage} de daño</strong></div>`
+      : '') +
     `<div class="toolbar"><button data-cmd="priority" title="Cambiar prioridad">${icon('target')}${g.priority(t)}</button>
    ${g.phase === 'build' ? `<button data-cmd="move">${icon('move')}Mover</button>` : ''}
    <button data-cmd="sell">Vender ${price(g.refund(t))}</button>
@@ -88,109 +150,48 @@ function heading(title, sub = '') {
   return `<div class="modal-head"><h2 id="modal-heading">${title}</h2><div class="ornament">◆</div>${sub ? `<div class="muted">${sub}</div>` : ''}</div>`;
 }
 function diagram(type) {
-  let out = '<div class="diagram" aria-hidden="true">';
-  for (let i = 0; i < 49; i++)
-    out += `<i style="background:${sees({ type, x: 3, y: 3 }, i % 7, Math.floor(i / 7)) ? TYPES[type].color : i === 24 ? '#ffebc1' : ''}"></i>`;
-  return out + '</div>';
+  const cells = Array.from(
+    { length: 25 },
+    (_, i) => `<i class="${sees({ type, x: 2, y: 2 }, i % 5, Math.floor(i / 5)) ? 'reach' : ''}"></i>`,
+  ).join('');
+  return `<div class="diagram" data-piece="${type}" aria-hidden="true">${cells}${portrait(type)}</div>`;
 }
-export function modalHTML(g, mode, journal, nextMap) {
+function mixer(audio) {
+  const title = audio.muted ? 'Activar sonido' : 'Silenciar';
+  return `<div class="mixer ${audio.muted ? 'muted-mix' : ''}">
+  <button class="round" data-cmd="mute" title="${title}" aria-label="${title}" aria-pressed="${audio.muted}">${icon(audio.muted ? 'muted' : 'audio')}</button>
+  <div>${Object.entries(channels)
+    .map(([id, label]) => {
+      const v = audio.levels[id];
+      return `<label class="volume"><span>${label}</span><input type="range" min="0" max="100" step="1" value="${v}" data-level="${id}" style="--amount:${v}%" aria-label="${label}"/><output>${v} %</output></label>`;
+    })
+    .join('')}</div>
+ </div>`;
+}
+export function modalHTML(g, mode, journal, nextMap, audio) {
   const record = journal.worlds[g.map];
-  const tabs = {
-    guide: 'Cómo jugar',
-    pieces: 'Piezas',
-    pairs: 'Sinergias',
-    wave: 'Oleada',
-    gifts: 'Reliquias',
-  };
-  const nav = `<div class="navtabs">${Object.entries(tabs)
-    .map(([id, name]) => `<button class="tab ${id === mode ? 'on' : ''}" data-cmd="${id}">${name}</button>`)
-    .join('')}</div>`;
-  const head = close + heading(tabs[mode] || 'Gambit TD') + nav;
+  if (isBook(mode))
+    return handbook(g, mode, record, { icon, diagram, portrait, relicIcon, price, close, statBar });
   switch (mode) {
-    case 'guide':
-      return (
-        head +
-        `<p>Protege el castillo durante <b class="accent">15 oleadas</b>. Si vences, puedes seguir en <b class="infinity-text">modo infinito</b> con tus piezas y reliquias. Cada oleada será más fuerte. Tu récord cuenta las oleadas completas.</p>
-    <p><b class="accent">1. Despliega.</b> Elige una carta y una casilla libre. En pantalla táctil, pulsa de nuevo para confirmar. Los círculos marcan el camino bajo tu alcance. También puedes arrastrar la carta.</p>
-    <p><b class="accent">2. Combina.</b> Coloca dos piezas distintas en casillas contiguas, incluso en diagonal. Pulsa una pieza para mejorarla, moverla entre oleadas o cambiar su objetivo. Al vender recuperas el 75 % de lo invertido.</p>
-    <p><b class="accent">3. Defiende.</b> Pulsa el contador de oleada para ver qué unidades vienen. Las piezas atacan solas. Puedes comprar y mejorar durante el combate. Usa <b>Congelar</b> una vez por oleada para frenar al ejército durante 3 segundos.</p>
-    <p class="muted">1–4 · elegir pieza &nbsp; Espacio · oleada o hielo &nbsp; P · pausa &nbsp; V · velocidad &nbsp; Esc · cancelar &nbsp; S · sinergias &nbsp; Flechas e Intro · tablero</p>`
-      );
-    case 'pieces':
-      return (
-        head +
-        `<div class="list">${KEYS.map((type) => {
-          const d = TYPES[type];
-          return `<div class="c-row">${diagram(type)}<div><h3>${d.name} · ${d.pattern}</h3><p class="muted">${d.skill} ${d.damage} de daño por impacto.</p></div></div>`;
-        }).join(
-          '',
-        )}</div><div class="tip">Las piezas aliadas no bloquean los disparos. Cada mejora aumenta el daño hasta el nivel 3.</div>`
-      );
-    case 'pairs':
-      return (
-        head +
-        `<p>Junta dos piezas distintas por un lado o por una esquina. Cada combinación distinta se aplica una vez por pieza.</p><div class="list">${Object.entries(
-          PAIRS,
-        )
-          .map(
-            ([id, d]) =>
-              `<div class="c-row ${g.active.has(id) ? 'active' : ''}"><div class="icons">${portrait(d.pair[0])}+${portrait(d.pair[1])}</div><div><h3>${d.name} ${g.active.has(id) ? '· Activa' : ''}</h3><span class="muted">${d.pair.map((k) => TYPES[k].name).join(' + ')}. ${d.info}</span></div></div>`,
-          )
-          .join('')}</div>`
-      );
-    case 'wave': {
-      const current = g.phase === 'fight' ? [...g.units.map((e) => e.type), ...g.queue] : wave(g.n, g.map);
-      const pressure = g.endless
-        ? `<div class="threat"><b>${icon('infinity')}${g.incoming.title}</b><p>${g.incoming.tip}</p><small>Vida de los enemigos ×${g.incoming.hpFactor.toLocaleString('es-ES', { maximumFractionDigits: 2 })} desde la 15 · +${(100 * g.incoming.growth).toLocaleString('es-ES', { maximumFractionDigits: 1 })} % esta oleada</small></div>`
-        : '';
-      return (
-        head +
-        pressure +
-        `<p class="between"><b>Oleada ${g.n}${g.endless ? ' · ∞' : ' de ' + WAVES}</b><span>${current.length} enemigos ${g.phase === 'fight' ? 'restantes' : ''}</span></p><div class="list">${[
-          ...new Set(current),
-        ]
-          .map((id) => {
-            const f = FOES[id];
-            return `<div class="c-row"><div><h3>${f.name} × ${current.filter((k) => k === id).length}</h3><p class="muted">${f.desc} Resta ${g.loss(id) === 1 ? '1 vida' : g.loss(id) + ' vidas'}.</p></div></div>`;
-          })
-          .join(
-            '',
-          )}</div><div class="tip">${g.endless ? 'Récord de este mundo · ' + record.best + ' oleadas' : g.n < WAVES ? 'Siguiente oleada · ' + [...new Set(wave(g.n + 1, g.map))].map((id) => FOES[id].name).join(', ') : 'Resiste a los dos reyes oscuros para desbloquear el modo infinito.'}</div>`
-      );
-    }
-    case 'gifts':
-      return (
-        head +
-        `<p>Tras las oleadas 3, 6, 9 y 12 eliges una reliquia que conservarás durante la partida.</p><div class="list">${g.perks.length ? g.perks.map((id) => `<div class="c-row">${icon(GIFTS[id].icon)}<div><h3>${GIFTS[id].name}</h3><div class="muted">${GIFTS[id].info}</div></div></div>`).join('') : '<p class="tip">Aún no tienes reliquias.</p>'}</div>`
-      );
     case 'pause':
       return (
         close +
-        heading('Pausa', MAPS[g.map].name + ' · Oleada ' + g.n + (g.endless ? ' · ∞' : '')) +
-        `<p class="summary">${g.kills} bajas · ${g.escaped} escaparon</p>${g.endless ? `<p class="infinity-text">Infinito · Récord de ${record.best} oleadas</p>` : ''}
-    <button class="primary" data-cmd="close">${icon('play')} Continuar</button>
-    <div class="menu-line"><button class="quiet" data-cmd="guide">Cómo jugar</button><button class="quiet" data-cmd="maps">Nueva partida</button></div>
-    <p class="muted">${journal.persistent ? 'Tus campañas y rachas infinitas se guardan por separado en este navegador.' : 'Tu navegador no permite guardar. Los avances durarán hasta cerrar la pestaña.'}</p>`
+        heading('Pausa', MAPS[g.map].name + ' · Oleada ' + g.n + (g.endless ? ' · ∞' : ' / ' + g.goal)) +
+        `<div class="pause-score"><span><strong>${g.kills}</strong> bajas</span><span><strong>${g.escaped}</strong> fugas</span>${g.endless ? `<span>${icon('infinity')} Récord ${record.best}</span>` : ''}</div>
+        ${mixer(audio)}
+        <button class="primary" data-cmd="close">${icon('play')} Continuar</button>
+        <div class="menu-line"><button class="quiet" data-cmd="guide">${icon('book')} Guía</button><button class="quiet" data-cmd="maps">${icon('world')} Mundos</button></div>
+        <p class="save-hint">${journal.persistent ? 'El progreso se guarda al preparar cada oleada en este navegador.' : 'El guardado local está bloqueado. La partida durará hasta cerrar esta pestaña.'}</p>`
       );
     case 'maps':
-      return (
-        close +
-        heading('Mundos', 'Cada mundo tiene su propia campaña y su propio récord.') +
-        worlds(g, journal)
-      );
+      return worlds(g, journal);
     case 'confirm':
       return (
         heading('Nueva campaña', MAPS[nextMap].name) +
         '<p>Se reemplazará la campaña guardada en este mundo. Conservarás tus victorias, récords y partidas infinitas.</p><div class="menu-line"><button class="quiet" data-cmd="maps">Volver</button><button class="quiet" data-cmd="restart">Empezar de cero</button></div>'
       );
     case 'gift':
-      return (
-        heading(
-          'Elige una reliquia',
-          'Oleada ' + (g.n - 1) + ' superada. Elige una ventaja para esta partida.',
-        ) +
-        `<div class="choices">${g.choices.map((id) => `<button class="choice" data-gift="${id}">${icon(GIFTS[id].icon)}<b>${GIFTS[id].name}</b><small>${GIFTS[id].info}</small></button>`).join('')}</div>`
-      );
+      return giftHTML(g);
     case 'won':
     case 'lost':
       return results(g, record);
@@ -206,51 +207,85 @@ function medalsHTML(earned) {
   );
 }
 function results(g, record) {
-  const won = g.phase === 'won';
-  const world = MAPS[g.map].name;
+  const won = g.phase === 'won',
+    world = MAPS[g.map].name;
+  const badge = medals(g);
+  const description =
+    badge === 3 ? '¡Defensa perfecta!' : badge === 2 ? 'El castillo sigue en pie' : '¡Por los pelos!';
   const stats = `<div class="end-stats"><span><strong>${g.kills}</strong>Bajas</span><span><strong>${g.hp}</strong>Vidas</span><span><strong>${g.active.size}</strong>Sinergias</span></div>`;
-  const more = `<div class="menu-line">${g.endless ? '' : `<button class="quiet" data-map="${g.map}">${icon('reload')} Jugar de nuevo</button>`}<button class="quiet" data-cmd="maps">Mundos</button></div>`;
   if (won)
-    return (
-      heading('¡Victoria!', world) +
-      medalsHTML(medals(g)) +
-      `<div class="result">${WAVES} / ${WAVES}</div>${stats}
-      <section class="threat"><b>${icon('infinity')} Infinito desbloqueado</b>
-      <p>Conserva tu defensa y tus reliquias. Recuperas todas las vidas y ganas 85 de oro para la oleada 16.</p>
-      <small>Cada oleada será más fuerte. Tu victoria está a salvo.</small></section>
-      <button class="primary infinite-cta" data-cmd="endless">${icon('infinity')} Seguir en infinito</button>` +
-      more
-    );
-  if (g.endless)
-    return (
-      heading('Fin de la resistencia', world) +
-      `<div class="result infinity-text">∞ ${g.cleared}</div>
-    <p>Oleadas superadas · ${g.cleared - WAVES} en infinito</p>
-    <p class="muted">Caíste en la oleada ${g.n} · Récord de ${record.best}</p>${stats}
-    <p class="muted">Tu victoria en la campaña se conserva. Puedes volver a la oleada 16 con la formación ganadora.</p>
-    <button class="primary infinite-cta" data-cmd="retryEndless">${icon('infinity')} Reintentar infinito</button>` +
-      more
-    );
-  return (
-    heading('Jaque mate', world) +
-    `<div class="result">${g.n} / ${WAVES}</div><p>El castillo ha caído. Prueba otra formación para cubrir más camino.</p>${stats}` +
-    more
-  );
+    return `<div class="result-scene">
+  <div class="trophy" aria-hidden="true">${laurels}${relicIcon('trophy')}${sparkles}</div>
+  <div class="ribbon">${banner}<h2 id="modal-heading">¡Victoria!</h2></div>
+  <div class="conquest"><h3>${world}</h3><span>${g.goal} de ${g.goal} oleadas</span></div>
+  <div class="report">
+   ${medalsHTML(badge)}
+   <h3>${description}</h3>
+   ${stats}
+  </div>
+  <div class="victory-actions">
+    <button class="primary infinite-cta" data-cmd="endless">${icon('infinity')} Seguir en infinito</button>
+    <p>Conservas tus piezas y reliquias.<br>Empiezas la oleada ${g.goal + 1} con 20 vidas y 85 de oro extra.</p>
+    <button class="quiet world-select" data-cmd="maps">${icon('world')} Mundos</button>
+  </div>
+ </div>`;
+  const summary = g.endless
+    ? `${g.cleared - g.goal} en infinito · Récord de ${record.best} oleadas`
+    : `Oleada ${g.n} de ${g.goal}`;
+  const tip = g.endless
+    ? `Tu victoria sigue a salvo. Recupera la formación ganadora en la oleada ${g.goal + 1}.`
+    : g.active.size < 2
+      ? 'Junta piezas distintas en casillas vecinas para activar sus sinergias.'
+      : g.n <= 5
+        ? 'Busca posiciones desde las que atacar varios tramos del camino.'
+        : 'Revisa la próxima oleada y ajusta la prioridad de las piezas.';
+  return `<div class="result-scene defeat">
+   <div class="fallen">${portrait('king')}</div>
+   <h2 id="modal-heading">${g.endless ? 'Fin de la resistencia' : 'Jaque mate'}</h2>
+   <div class="conquest"><h3>${world}</h3><span>${summary}</span></div>
+   <div class="report">
+    <h3>${g.endless ? g.cleared + ' oleadas superadas' : 'El castillo ha caído'}</h3>${stats}
+   </div>
+   <div class="victory-actions">
+    <button class="primary ${g.endless ? 'infinite-cta' : ''}" ${g.endless ? 'data-cmd="retryEndless"' : 'data-map="' + g.map + '"'}>${icon('reload')} ${g.endless ? 'Reintentar infinito' : 'Jugar de nuevo'}</button>
+    <p>${tip}</p><button class="quiet world-select" data-cmd="maps">${icon('world')} Mundos</button>
+   </div></div>`;
 }
 function worlds(g, journal) {
-  return `<div class="worlds">${MAPS.map((d, i) => {
-    const g2 = new Game(i);
+  const count = journal.worlds.reduce((sum, w) => sum + w.stars, 0);
+  const cards = MAPS.map((d, i) => {
     const r = journal.worlds[i];
-    const canResume = r.campaign && !r.campaign.crowned;
-    return `<article class="world ${g.map === i ? 'current' : ''}">
-      <div class="world-art"><span class="map">${Array.from({ length: 64 }, (_, k) => `<i class="${g2.road.has(k) ? 'path' : ((k % 8) + Math.floor(k / 8)) % 2 ? 'alt' : ''}"></i>`).join('')}</span>${medalsHTML(r.stars)}</div>
-      <h3>${d.name}</h3>
-      <small>${r.best ? 'Récord · ' + r.best + ' oleadas' : g2.path.length + ' casillas de camino'}</small>
-      <div class="world-actions">
-      ${canResume ? `<button class="quiet" data-resume="${i}">Seguir · ${r.campaign.n}/15</button>` : `<button class="quiet" data-map="${i}">Jugar campaña</button>`}
-      ${r.victory ? `<button class="quiet infinity-text" data-survival="${i}">${icon('infinity')} ${r.endless ? 'Seguir · ' + r.endless.n : 'Infinito'}</button>` : '<small>Gana para abrir infinito</small>'}
-      ${canResume ? `<button class="fresh" data-fresh="${i}">Reiniciar campaña</button>` : ''}
-      </div>
-    </article>`;
-  }).join('')}</div>`;
+    const same = i === g.map;
+    const slot = r.campaign?.crowned ? null : r.campaign;
+    const pending = slot && (slot.n > 1 || slot.towers.length || slot.gold !== 220);
+    const nameId = 'map-' + i;
+    let campaign;
+    if (pending)
+      campaign = `<button class="primary" data-resume="${i}">${icon('play')} Seguir · ${slot.n}/${slot.goal}</button>`;
+    else
+      campaign = `<button class="primary" data-map="${i}">${icon('play')} ${r.victory ? 'Repetir campaña' : 'Jugar campaña'}</button>`;
+    const progress = r.best
+      ? 'Récord de ' + r.best + (r.best === 1 ? ' oleada' : ' oleadas')
+      : new Game(i).path.length + ' casillas de camino';
+    const survival = r.victory
+      ? `<button class="quiet infinity-text" data-survival="${i}">${icon('infinity')} ${r.endless ? 'Seguir · ' + r.endless.n : 'Infinito'}</button>`
+      : `<small class="locked">${icon('lock')} Gana para abrir infinito</small>`;
+    const reset = pending
+      ? `<button class="fresh" data-fresh="${i}">${icon('reload')} Reiniciar campaña</button>`
+      : '';
+    return `<article aria-labelledby="${nameId}" class="world ${same ? 'current' : ''}" data-world="${i}">
+    <div class="world-art">${same ? '<span class="here">Aquí estás</span>' : ''}<div class="world-board"></div>${medalsHTML(r.stars)}</div>
+    <div class="world-content">
+     <h3 id="${nameId}">${d.name}</h3>
+     <small class="progress-label">${progress}</small>
+     <div class="world-actions">${campaign}${survival}${reset}</div>
+    </div>
+   </article>`;
+  }).join('');
+  return `<div class="atlas"><div class="spot-title">${close}
+  <h2 id="modal-heading">Mundos</h2>
+  <span class="crowns-total">${icon('crown')} ${count} / ${MAPS.length * 3} coronas</span>
+ </div><div class="worlds">${cards}</div>
+ <div class="atlas-footer"><p>Conquista cada mundo sin dejar escapar a nadie para conseguir sus tres coronas.</p></div>
+ </div>`;
 }

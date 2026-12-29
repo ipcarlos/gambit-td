@@ -1,4 +1,4 @@
-import { Game, MAPS, WAVES } from './game.js';
+import { Game, MAPS } from './game.js';
 
 const key = 'gambitTD.v2.journal';
 export const storage = {
@@ -40,33 +40,33 @@ export class Journal {
     this.store = store;
     this.persistent = true;
     const raw = store.read(key);
+    // Normalize old single checkpoints and multi-world saves through the same
+    // path. In particular a crowned checkpoint is also a replayable victory.
+    const legacy = raw ? null : store.read('gambito.v1.checkpoint');
     this.worlds = MAPS.map((_, map) => {
       const row = raw?.worlds?.[map];
-      const victory = copySlot(row?.victory, map);
-      const campaign = copySlot(row?.campaign, map);
+      const savedVictory = copySlot(row?.victory, map);
+      const campaign = copySlot(legacy?.map === map ? legacy : row?.campaign, map);
+      const victory = savedVictory?.crowned ? savedVictory : campaign?.crowned ? campaign : null;
       const endless = copySlot(row?.endless, map);
       const unlocked = !!victory?.crowned;
       return {
-        best: validNumber(row?.best),
-        stars: Math.min(3, validNumber(row?.stars)),
+        best: Math.max(
+          validNumber(row?.best),
+          victory?.goal || 0,
+          campaign ? campaign.n - 1 : 0,
+          unlocked && endless ? endless.n - 1 : 0,
+        ),
+        stars: Math.max(victory ? medals(victory) : 0, Math.min(3, validNumber(row?.stars))),
         victory: unlocked ? victory : null,
-        campaign: campaign?.n <= WAVES ? campaign : null,
-        endless: unlocked && endless?.n > WAVES ? endless : null,
+        campaign: campaign?.n <= campaign?.goal ? campaign : null,
+        endless: unlocked && endless?.n > endless?.goal ? endless : null,
       };
     });
     this.map = Number.isInteger(raw?.map) && MAPS[raw.map] ? raw.map : 0;
     this.slot = raw?.slot === 'endless' ? 'endless' : 'campaign';
-    if (!raw) {
-      // Only migrate a v1 campaign if no v2 journal has been saved yet.
-      const legacy = store.read('gambito.v1.checkpoint');
-      if (legacy && Number.isInteger(legacy.map) && this.worlds[legacy.map]) {
-        const campaign = copySlot(legacy, legacy.map);
-        if (campaign && campaign.n <= WAVES) {
-          this.map = legacy.map;
-          this.worlds[this.map].campaign = campaign;
-        }
-      }
-    }
+    if (legacy && Number.isInteger(legacy.map) && this.worlds[legacy.map]?.campaign) this.map = legacy.map;
+    if (this.slot === 'endless' && !this.worlds[this.map].victory) this.slot = 'campaign';
   }
   save(g) {
     if (g.phase === 'fight') return;

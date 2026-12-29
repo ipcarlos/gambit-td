@@ -320,7 +320,50 @@ function foe(type) {
     24,
   );
   torus(p, crimson, 0.255, 0.02, 0, 0.096, 0, 24);
-  if (type === 'rider') {
+  if (type === 'empress') {
+    lathe(p, ink, [
+      [0.19, 0.14],
+      [0.15, 0.42],
+      [0.22, 0.55],
+      [0.115, 0.607],
+      [0.001, 0.62],
+    ]);
+    torus(p, crimson, 0.208, 0.028, 0, 0.532, 0, 24);
+    ball(p, midnight, 0.201, 0, 0.732, 0);
+    crown(p, crimson, 0.864, 0.31);
+    const imperial = solid(0xff174b, 0.2, 0.3, 0x990612);
+    gem(p, imperial, 0, 0.863, 0.244, 0.09);
+    for (const s of [-1, 1]) {
+      ball(p, fire, 0.039, 0.083 * s, 0.701, 0.18, 12).scale.set(1.48, 0.57, 0.42);
+      const shoulder = cyl(p, crimson, 0.015, 0.11, 0.29, s * 0.226, 0.47, 0, 6);
+      shoulder.rotation.z = -s * 0.48;
+      torus(p, imperial, 0.113, 0.016, s * 0.215, 0.413, 0, 12);
+    }
+  } else if (type === 'herald') {
+    const ward = solid(0x24dfe2, 0.24, 0.14, 0x088b84);
+    torus(p, ward, 0.18, 0.045, 0, 0.35, 0, 24);
+    ball(p, ink, 0.193, 0, 0.51, 0, 16);
+    lathe(
+      p,
+      obsidian,
+      [
+        [0.14, 0.598],
+        [0.227, 0.63],
+        [0.192, 0.762],
+        [0.125, 0.85],
+        [0.025, 0.965],
+        [0.001, 0.974],
+      ],
+      24,
+    );
+    torus(p, ward, 0.19, 0.023, 0, 0.722, 0, 18);
+    gem(p, ward, 0, 0.657, 0.21, 0.076);
+    for (const s of [-1, 1]) ball(p, fire, 0.03, 0.067 * s, 0.496, 0.185, 10).scale.set(1.48, 0.6, 0.51);
+    ball(p, ward, 0.07, 0, 0.968, 0, 12);
+    const crook = torus(p, ward, 0.109, 0.024, 0.299, 0.626, 0.04, 18);
+    crook.rotation.x = 0;
+    cyl(p, bronze, 0.019, 0.016, 0.41, 0.299, 0.317, 0.04, 9);
+  } else if (type === 'rider') {
     const h = group(p);
     h.scale.setScalar(0.78);
     h.rotation.y = 1.04;
@@ -357,7 +400,15 @@ export function model(type, hostile = false) {
   if (!templates.has(type)) templates.set(type, hostile ? foe(type) : ally(type));
   return templates.get(type).clone();
 }
-export const sizes = { pawn: 0.84, shade: 0.86, wall: 0.98, rider: 0.92, king: 1.26 };
+export const sizes = {
+  pawn: 0.84,
+  shade: 0.86,
+  wall: 0.98,
+  rider: 0.92,
+  king: 1.26,
+  herald: 0.92,
+  empress: 1.13,
+};
 export function makeGate(parent, z) {
   const p = group(parent, -4.55, 0, z),
     base = group(p);
@@ -446,7 +497,7 @@ export function makeGate(parent, z) {
   p.add(light);
   return { p, disk, light };
 }
-export function makeCastle(parent, z) {
+export function makeCastle(parent, z, roofColor = 0x1870df) {
   const p = group(parent, 4.52, 0, z),
     base = group(p);
   base.rotation.y = -0.43;
@@ -455,9 +506,10 @@ export function makeCastle(parent, z) {
   cyl(base, ivory, 0.805, 0.852, 0.108, 0, 0.119, 0, 12);
   torus(base, gold, 0.811, 0.022, 0, 0.155, 0, 12);
   torus(base, bronze, 0.823, 0.055, 0, -0.17, 0, 12);
-  const ledge = solid(0xcfb293, 0.1, 0.7),
+  const blue = solid(roofColor, 0.19, 0.34),
+    ledge = solid(0xcfb293, 0.1, 0.7),
     darkBlue = solid(0x122659, 0.2, 0.3),
-    slate = solid(0x274dbb, 0.3, 0.34);
+    slate = solid(new T.Color(roofColor).multiplyScalar(0.65), 0.19, 0.35);
   for (let i = -1; i <= 1; i++) box(base, ivory, 0.126, 0.127, 0.144, i * 0.188, 0.866, 0.294, 0.014);
   for (let i = 0; i < 3; i++)
     box(
@@ -542,7 +594,7 @@ export function makeCastle(parent, z) {
   flag.material.map = texture(
     256,
     (c) => {
-      c.fillStyle = '#164bd5';
+      c.fillStyle = '#' + new T.Color(roofColor).getHexString();
       c.fillRect(0, 0, 256, 128);
       c.fillStyle = '#ffd964';
       c.fillRect(0, 0, 256, 8);

@@ -14,9 +14,11 @@
 
 [![Partida de Gambit TD. Las torres protegen el camino y el caballo golpea en L.](docs/combate.webp)](https://carlosizquierdo.es/gambit-td/)
 
-Una torre domina una recta. Un alfil cubre las diagonales. **Júntalos y ambos dispararán más rápido.** Descubre las seis combinaciones, elige reliquias y, cuando salves el castillo, intenta batir tu récord en el modo infinito.
+Una torre domina una recta. Un alfil cubre las diagonales. **Júntalos y ambos dispararán más rápido.** Explora tres mundos, combina seis parejas y elige entre doce reliquias. Sobrevive a las **30 oleadas** para abrir el modo infinito.
 
 **Ratón, teclado o pantalla táctil.** Pulsa `1`–`4` para elegir pieza, `Espacio` para iniciar la oleada o congelar enemigos y `P` para pausar.
+
+[Guía de juego](GUIA.md) · [Diseño y equilibrio](DISENO.md) · [Arte y sonido](ARTE.md)
 
 <details>
 <summary><b>Desarrollo local</b></summary>

@@ -1,7 +1,7 @@
 import * as T from 'three';
-import {makePortraits} from './portraits.js';
+import { makePortraits } from './portraits.js';
 const { clamp } = T.MathUtils;
-import {makeValley} from './world/index.js';
+import { makeValley } from './world/index.js';
 import { makeBoard, markers } from './board.js';
 import {
   group,
@@ -127,7 +127,7 @@ function dispose(root, shared = false) {
     if (!shared && !o.isSprite && o.geometry !== onePlane && o.geometry !== segment && o.geometry !== speck)
       o.geometry.dispose();
     if (o.material === gold || o.material === shadowMat) return;
-    if (o.material.map && ![glowTex, shadeTex, highlight, ringTex].includes(o.material.map))
+    if (o.material.map && ![glowTex, shadeTex, highlight, ringTex, crosshair].includes(o.material.map))
       o.material.map.dispose();
     o.material.dispose();
   });
@@ -181,7 +181,8 @@ export class Stage {
     this.motion = 1;
     this.fxCanvas = document.getElementById('effects');
     this.ctx = this.fxCanvas.getContext('2d');
-    this.scene.add(new T.HemisphereLight(0xe0f3ff, 0xa7a0b7, 1.26));
+    this.hemi = new T.HemisphereLight(0xe0f3ff, 0xa7a0b7, 1.26);
+    this.scene.add(this.hemi);
     const keyLight = new T.DirectionalLight(0xffedce, 2.29);
     keyLight.position.set(-5.8, 8.6, -4.3);
     keyLight.castShadow = true;
@@ -204,6 +205,7 @@ export class Stage {
     const front = new T.DirectionalLight(0xffedd7, 0.56);
     front.position.set(0, 3, 7);
     this.scene.add(front);
+    this.lights = { keyLight, rim, front };
     this.units = new Map();
     this.towers = new Map();
     this.fx = [];
@@ -213,6 +215,31 @@ export class Stage {
       this.dust.push({ a: rand() * TAU, x: rand(), y: rand(), r: rand() * 1.7 + 0.3, v: 0.4 + rand() });
     this.hint = group(this.scene);
     this.setup(game);
+    Promise.all([
+      document.fonts.load('400 32px Contador', '123'),
+      document.fonts.load('400 32px Cartel', 'ABC'),
+    ])
+      .then(() => {
+        this.board.userData.repaint();
+        if (this.software) this.resize();
+        this.draw(0);
+      })
+      .catch(() => {});
+  }
+  lightWorld(rebake = true) {
+    const { keyLight, rim, front } = this.lights;
+    const { endless, map } = this.game;
+    this.hemi.color.set(endless ? 0xc1bfff : 0xe0f3ff);
+    this.hemi.groundColor.set(endless ? 0xc794e6 : 0xa7a0b7);
+    this.hemi.intensity = endless ? 0.97 : 1.26;
+    keyLight.color.set(endless ? 0xb7baff : [0xffefd7, 0xf5fbff, 0xffd5ab][map]);
+    keyLight.intensity = endless ? 1.88 : 2.29;
+    rim.color.set(endless ? 0xa64aff : [0xa2d5ff, 0x88deff, 0xff7b54][map]);
+    rim.intensity = endless ? 1.2 : 0.81;
+    front.color.set(endless ? 0x7ae6ff : 0xfff0d7);
+    front.intensity = endless ? 0.77 : 0.71;
+    this.scene.fog.color.set(endless ? 0x382779 : this.valley.land.t.sky);
+    if (rebake && this.software && this.w) this.resize();
   }
   setup(game) {
     if (this.map) dispose(this.map);
@@ -227,13 +254,13 @@ export class Stage {
     this.bondKey = null;
     this.game = game;
     this.board = makeBoard(this.map, game);
-    this.valley = makeValley(this.board,this.map,game);
-    this.scene.fog=new T.Fog(this.valley.land.t.sky,24,36);
+    this.valley = makeValley(this.board, this.map, game);
+    this.scene.fog = new T.Fog(this.valley.land.t.sky, 24, 36);
     const shade = floor(this.board, 0, -0.543, 0.2, 1, flat(0x060b0a, 0.84, { map: shadeTex }));
     shade.scale.set(13.45, 12.76, 1);
     this.arrows = markers(this.map, game.path);
     this.portal = makeGate(this.map, game.path[0].y - 3.5);
-    this.castle = makeCastle(this.map, game.path.at(-1).y - 3.5);
+    this.castle = makeCastle(this.map, game.path.at(-1).y - 3.5, this.valley.land.t.roof);
     this.fire = glow(this.portal.p, 0.18, 0.9, 0.42, 2.5, 0xff3610, 0.39);
     this.aura = glow(this.castle.p, 0, 0.92, 0.35, 1.8, 0x46caff, 0.32);
     for (const anchor of [this.portal.p, this.castle.p]) floor(anchor, 0.1, -0.505, 0.1, 2.95, shadowMat);
@@ -250,6 +277,7 @@ export class Stage {
         });
       }
     }
+    this.lightWorld(false);
     this.resize();
     this.sync();
   }
@@ -271,8 +299,8 @@ export class Stage {
       ratio = w / h;
     const angle = (clamp(44 + (1.6 - ratio) * 18, 39, 61) * PI) / 180,
       distance = ratio < 1 ? 26 : 21;
-    this.scene.fog.near=distance+3.7;
-    this.scene.fog.far=distance+13.8;
+    this.scene.fog.near = distance + 3.7;
+    this.scene.fog.far = distance + 13.8;
     cam.aspect = ratio;
     cam.position.set(0, distance * Math.sin(angle), distance * Math.cos(angle));
     cam.lookAt(0, 0, 0);
@@ -295,6 +323,7 @@ export class Stage {
       Math.abs(this.screen(v3(4.39, 0, 4.39)).x - w / 2) * 2 + 'px',
     );
     document.body.style.setProperty('--boardEnd', corner.y + 'px');
+    document.body.style.setProperty('--boardTop', this.screen(v3(0, 0, -4.32)).y + 'px');
     const small = ratio < 1 ? 0.74 : 0.92;
     this.portal.p.scale.setScalar(small);
     this.castle.p.scale.setScalar(small);
@@ -400,7 +429,17 @@ export class Stage {
         const ring = floor(root, 0, 0.014, 0, 0.8, flat(0xff3843, 0.65, { map: ringTex }));
         floor(root, 0, 0.006, 0.02, 0.88, shadowMat);
         const aura = glow(root, 0, 0.359, 0.22, 0.93, 0xff3d24, 0.23);
-        this.units.set(e.id, { e, root, body, ring, aura });
+        const ward = mesh(
+          root,
+          new T.IcosahedronGeometry(0.5, 1),
+          flat(0x55ffe9, 0.22, { blending: T.AdditiveBlending }),
+          0,
+          0.36,
+          0,
+        );
+        ward.scale.y = 1.16;
+        ward.visible = false;
+        this.units.set(e.id, { e, root, body, ring, aura, ward });
       }
     }
   }
@@ -510,7 +549,11 @@ export class Stage {
       this.pulse(v3(0, 0, 0), 0x92eaff, 12);
       for (const e of this.game.units) this.burst(at(e, 0.22), 0x99ecff, 7);
     }
-    if (type === 'spawn' && e.type === 'king') {
+    if (type === 'dash' || type === 'warning') {
+      this.pulse(at(e), 0xff1683, 1.05);
+      this.burst(at(e, 0.71), 0xff127a, type === 'dash' ? 22 : 10, 0.47);
+    }
+    if (type === 'spawn' && (e.type === 'king' || e.type === 'empress')) {
       this.pulse(this.portal.p.position, 0xf43521, 2.1);
       this.burst(this.portal.p.position.clone().add(v3(0.53, 0.63, 0.1)), 0xff421a, 24, 1);
     }
@@ -629,7 +672,7 @@ export class Stage {
       ring.material.opacity = (t.links.size ? 0.94 : 0.68) + idle * 0.15;
       aura.material.opacity = 0.28 + 0.38 * k + 0.085 * idle;
     }
-    for (const { root, e, body, ring, aura } of this.units.values()) {
+    for (const { root, e, body, ring, aura, ward } of this.units.values()) {
       root.position.copy(at(e, 0.019));
       const cold = game.frozen > 0 || e.slow > 0;
       const phase = e.d * PI * 2.6;
@@ -640,9 +683,14 @@ export class Stage {
       const hit = Math.max(e.flash, 0) * 6;
       body.scale.y = 1 - hit * 0.29;
       ring.rotation.z = -m;
-      ring.material.color.set(cold ? 0x42caff : e.mark > 0 ? 0xffd028 : 0xff3333);
+      ward.visible = e.shielded;
+      if (ward.visible) ward.rotation.y = m * 0.79;
+      ring.material.color.set(
+        cold ? 0x42caff : e.mark > 0 ? 0xffd028 : e.shielded ? 0x59ffdd : e.dash > 0 ? 0xfd2199 : 0xff3333,
+      );
       aura.material.color.copy(ring.material.color);
-      aura.material.opacity = 0.32 + hit + (cold ? 0.4 : 0);
+      aura.material.opacity =
+        0.32 + hit + (cold ? 0.4 : 0) + (e.warning > 0 ? 0.6 + 0.37 * Math.sin(m * 13) : 0);
     }
     for (let i = this.fx.length - 1; i >= 0; i--) {
       const f = this.fx[i];
@@ -666,7 +714,7 @@ export class Stage {
       c.font = '400 ' + size + 'px Contador, Cartel, sans-serif';
       c.textAlign = 'center';
       c.strokeStyle = '#180707cd';
-      c.lineWidth = Math.max(2.8,size*.24);
+      c.lineWidth = Math.max(2.8, size * 0.24);
       c.lineJoin = 'round';
       c.strokeText(message, x, y);
       c.fillStyle = color;
@@ -675,7 +723,7 @@ export class Stage {
     const scale = clamp(w / 1080, 0.72, 1.35);
     for (const { e } of this.units.values()) {
       const p = this.screen(at(e, sizes[e.type] * 1.155));
-      const sz = (e.type === 'king' ? 49 : 28) * scale;
+      const sz = (e.type === 'king' || e.type === 'empress' ? 49 : 28) * scale;
       const x = Math.round(p.x - sz * 0.5),
         y = Math.round(p.y);
       c.fillStyle = '#2d100f';
@@ -684,7 +732,12 @@ export class Stage {
       c.fillRect(x, y, sz * Math.max(0, e.hp / e.max), 4);
       c.fillStyle = '#fff7';
       c.fillRect(x, y, sz * Math.max(0, e.hp / e.max), 1);
-      if (e.stun > 0) text('✦', p.x, p.y - 2, '#ffec82');
+      if (e.shielded) {
+        c.fillStyle = '#56fbdc';
+        c.fillRect(x, y - 2, sz, 2);
+      }
+      if (e.warning > 0) text('!', p.x, p.y - 4, '#ffb8f5', 21 * scale);
+      else if (e.stun > 0) text('✦', p.x, p.y - 2, '#ffec82');
     }
     for (const t of game.towers) {
       const p = this.screen(at(t, 0.05)),
@@ -714,16 +767,32 @@ export class Stage {
   forest(c, w, h, tm) {
     // Motes drift across the scene, with smaller, dimmer spots over the board.
     c.globalCompositeOperation = 'lighter';
+    const snowy = this.game.map === 1,
+      embers = this.game.map === 2,
+      endless = this.game.endless;
+    const glow = endless
+      ? ['#eefaff', '#a0f4ff', '#a88bff8a']
+      : embers
+        ? ['#fffbb0', '#ffac32', '#ff634089']
+        : ['#fffec7', '#ffdf55', '#ffc84473'];
+    const direction = snowy && !endless ? 0.064 : embers ? -0.052 : -0.018;
     for (const { a, x, y, r, v } of this.dust) {
       const xx = x * w + Math.sin(tm * v + a) * 28,
-        yy = ((1 + ((y - tm * 0.018 * v) % 1)) % 1) * h;
+        yy = ((1 + ((y + tm * direction * v) % 1)) % 1) * h;
       const intensity = (0.51 + 0.49 * Math.sin(tm * v * 2 + a)) * (Math.abs(x - 0.5) < 0.29 ? 0.24 : 0.8);
       c.globalAlpha = intensity;
+      if (snowy && !endless) {
+        c.fillStyle = '#ccf6ff';
+        c.beginPath();
+        c.arc(xx, yy, r * 1.22, 0, TAU);
+        c.fill();
+        if (r < 1.6) continue;
+      }
       const g = c.createRadialGradient(xx, yy, 0, xx, yy, r * 6);
-      g.addColorStop(0, '#ffffcd');
-      g.addColorStop(0.15, '#ffdf55');
-      g.addColorStop(0.32, '#ffc84473');
-      g.addColorStop(1, '#ff9b0a00');
+      g.addColorStop(0, glow[0]);
+      g.addColorStop(0.15, glow[1]);
+      g.addColorStop(0.32, glow[2]);
+      g.addColorStop(1, '#ffffff00');
       c.fillStyle = g;
       c.fillRect(xx - r * 6, yy - r * 6, r * 12, r * 12);
     }
