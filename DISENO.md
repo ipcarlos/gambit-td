@@ -23,6 +23,12 @@ El objetivo del diseño es dar información antes de gastar. Al apuntar a una ca
 
 La necesidad de adaptar la formación que plantea [Isle of Arrows](https://store.steampowered.com/app/1946970/Isle_of_Arrows/) se traduce aquí en enemigos con respuestas distintas. Un grupo de espectros exige daño directo. Los alfiles guardianes dan valor a los disparos dirigidos. Reservar hielo para el aviso de carrera de una dama es una alternativa a gastarlo con el primer grupo.
 
+## Un problema de ajedrez que dura una oleada
+
+El formato de reto diario de [Isle of Arrows](https://store.steampowered.com/app/1946970/Isle_of_Arrows/) se combina aquí con una restricción de los problemas de ajedrez. La posición tiene solución y hay que encontrarla antes de iniciar la acción. La sesión es independiente de las campañas y todas las personas reciben el mismo escenario cada día UTC.
+
+[El calibrador](tests/build-daily.mjs) compara 42 formaciones por posición y ajusta la salud de la oleada. Las 366 variantes se verifican con una secuencia legal de compras en [las pruebas diarias](tests/daily.test.js). Ninguna solución se carga en el tablero del jugador. Si cambian las reglas, se puede recalibrar con `node tests/build-daily.mjs --write`.
+
 ## Dirección de arte
 
 El informe de [Canva sobre tendencias de 2027](https://www.canva.com/newsroom/news/canva-2027-design-trends/) invita a dar protagonismo al objeto, al proceso y a la identidad del autor. [Creative Boom](https://www.creativeboom.com/inspiration/top-50-fonts-in-2027/) recoge diferentes voces tipográficas y [Game Developer](https://www.gamedeveloper.com/design/down-to-the-letter-the-importance-of-typography-in-video-games) trata la legibilidad en pantalla. Son referencias de diseño. La elección final se comprobó a tamaño de juego.

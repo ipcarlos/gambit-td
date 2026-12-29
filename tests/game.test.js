@@ -329,3 +329,63 @@ test('Un guardado con identificadores de piezas repetidos se rechaza', () => {
   broken.towers[1].id = broken.towers[0].id;
   assert.throws(() => new Game(0, broken), /Partida dañada/);
 });
+
+test('Cobertura calcula el resultado de comprar o mover sin cambiar la formación', () => {
+  const g = new Game();
+  const t = g.place('rook', 2, 2);
+  const start = g.save();
+  const current = g.coverage();
+  assert.deepEqual(
+    current.cells.map((p) => p.count),
+    g.path.map((p) => Number(sees(t, p.x, p.y))),
+  );
+  const probe = { type: 'bishop', x: 3, y: 2 };
+  const guess = g.coverage(probe);
+  assert.ok(guess.covered > current.covered);
+  assert.equal(guess.covered - current.covered, guess.delta);
+  assert.deepEqual(g.save(), start);
+  g.place(probe.type, probe.x, probe.y);
+  assert.deepEqual(
+    guess.cells.map((p) => p.count),
+    g.coverage().cells.map((p) => p.count),
+  );
+  const after = g.coverage({ ...t, x: 2, y: 4 });
+  assert.ok(g.move(t, 2, 4));
+  assert.deepEqual(
+    after.cells.map((p) => p.count),
+    g.coverage().cells.map((p) => p.count),
+  );
+});
+test('El informe atribuye solo el daño efectivo, el oro y las bajas y se conserva entre sesiones', () => {
+  const g = new Game();
+  g.place('rook', 2, 2);
+  g.place('bishop', 3, 2);
+  const hp = g
+    .schedule()
+    .reduce((sum, type) => sum + Math.round(g.incoming.hp * { pawn: 1, rider: 0.73 }[type]), 0);
+  const old = g.gold;
+  run(g);
+  assert.equal(g.hp, 20);
+  assert.equal(g.report.n, 1);
+  assert.equal(
+    g.report.rows.reduce((s, r) => s + r.kills, 0),
+    g.kills,
+  );
+  assert.equal(
+    g.report.rows.reduce((s, r) => s + r.damage, 0),
+    hp,
+  );
+  assert.equal(g.report.gold, g.gold - old);
+  const saved = g.save();
+  const reload = new Game(0, saved);
+  assert.deepEqual(reload.report, g.report);
+  const moved = reload.towers[0];
+  reload.move(moved, 2, 4);
+  assert.equal(reload.contribution(moved).y, 2);
+  reload.start();
+  assert.equal(reload.contribution(moved).hits, 0);
+  const bad = { ...saved, report: { ...saved.report, rows: [{ ...saved.report.rows[0], type: 'bad' }] } };
+  const recovered = new Game(0, bad);
+  assert.equal(recovered.report, null);
+  assert.equal(recovered.n, 2);
+});

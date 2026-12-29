@@ -1,6 +1,7 @@
 import { TYPES, KEYS, FOES, GIFTS, PAIRS, MAPS, Game, WAVES, sees, wave, label } from './game.js';
 import { relics, banner, laurels, sparkles } from './ceremony.js';
 import { isBook, handbook } from './handbook.js';
+import { entry, challengeBrief, challengeResult } from './trial.js';
 import { channels } from './audio.js';
 import { medals } from './journal.js';
 import { paintings, illustration } from './iconography.js';
@@ -123,16 +124,30 @@ export function hintHTML(
     (note ? `<div class="pc-note">${note}</div>` : '')
   );
 }
-export function towerTip(t) {
+export function performanceLine(g, t) {
+  const row = g.contribution(t);
+  if (!row) return '';
+  const lead = g.phase === 'fight' ? 'Ahora' : 'Oleada ' + g.report.n;
+  return (
+    lead +
+    ' · ' +
+    row.damage.toLocaleString('es-ES') +
+    ' daño · ' +
+    row.kills +
+    (row.kills === 1 ? ' baja' : ' bajas')
+  );
+}
+export function towerTip(g, t) {
   return (
     pieceHead(t.type, label(t.x, t.y) + ' · Nivel ' + t.level, false) +
-    `<div class="field-stats">${statBar(t.damage, t.delay)}${[...t.links].map((k) => linkLine(k)).join('')}</div>`
+    `<div class="field-stats">${statBar(t.damage, t.delay)}<small class="performance">${performanceLine(g, t)}</small>${[...t.links].map((k) => linkLine(k)).join('')}</div>`
   );
 }
 export function inspector(g, t) {
   return (
     pieceHead(t.type, label(t.x, t.y) + ' · Nivel ' + t.level, true) +
     pieceInfo(t.type, t.damage, t.delay) +
+    `<small class="performance">${performanceLine(g, t)}</small>` +
     ([...t.links].length
       ? `<div class="pc-links">${[...t.links].map((k) => linkLine(k, true)).join('')}</div>`
       : '') +
@@ -168,23 +183,31 @@ function mixer(audio) {
     .join('')}</div>
  </div>`;
 }
-export function modalHTML(g, mode, journal, nextMap, audio) {
+export function modalHTML(g, mode, journal, nextMap, audio, daily) {
   const record = journal.worlds[g.map];
+  if (mode === 'brief') return challengeBrief(g, daily, { icon, relicIcon, portrait, close });
+  if (g.challenge && ['won', 'lost'].includes(mode))
+    return challengeResult(g, daily, { icon, portrait, relicIcon, laurels, sparkles });
   if (isBook(mode))
     return handbook(g, mode, record, { icon, diagram, portrait, relicIcon, price, close, statBar });
   switch (mode) {
     case 'pause':
       return (
         close +
-        heading('Pausa', MAPS[g.map].name + ' · Oleada ' + g.n + (g.endless ? ' · ∞' : ' / ' + g.goal)) +
+        heading(
+          'Pausa',
+          g.challenge
+            ? 'Reto diario · ' + g.challenge.name
+            : MAPS[g.map].name + ' · Oleada ' + g.n + (g.endless ? ' · ∞' : ' / ' + g.goal),
+        ) +
         `<div class="pause-score"><span><strong>${g.kills}</strong> bajas</span><span><strong>${g.escaped}</strong> fugas</span>${g.endless ? `<span>${icon('infinity')} Récord ${record.best}</span>` : ''}</div>
         ${mixer(audio)}
         <button class="primary" data-cmd="close">${icon('play')} Continuar</button>
-        <div class="menu-line"><button class="quiet" data-cmd="guide">${icon('book')} Guía</button><button class="quiet" data-cmd="maps">${icon('world')} Mundos</button></div>
-        <p class="save-hint">${journal.persistent ? 'El progreso se guarda al preparar cada oleada en este navegador.' : 'El guardado local está bloqueado. La partida durará hasta cerrar esta pestaña.'}</p>`
+        <div class="menu-line"><button class="quiet" data-cmd="guide">${icon('book')} Guía</button><button class="quiet" data-cmd="${g.challenge ? 'leaveDaily' : 'maps'}">${icon('world')} ${g.challenge ? 'Salir del reto' : 'Mundos'}</button></div>
+        <p class="save-hint">${g.challenge ? 'El reto y tu campaña se guardan por separado.' : journal.persistent ? 'El progreso se guarda al preparar cada oleada en este navegador.' : 'El guardado local está bloqueado. La partida durará hasta cerrar esta pestaña.'}</p>`
       );
     case 'maps':
-      return worlds(g, journal);
+      return worlds(g, journal, daily);
     case 'confirm':
       return (
         heading('Nueva campaña', MAPS[nextMap].name) +
@@ -251,7 +274,7 @@ function results(g, record) {
     <p>${tip}</p><button class="quiet world-select" data-cmd="maps">${icon('world')} Mundos</button>
    </div></div>`;
 }
-function worlds(g, journal) {
+function worlds(g, journal, daily) {
   const count = journal.worlds.reduce((sum, w) => sum + w.stars, 0);
   const cards = MAPS.map((d, i) => {
     const r = journal.worlds[i];
@@ -286,6 +309,6 @@ function worlds(g, journal) {
   <h2 id="modal-heading">Mundos</h2>
   <span class="crowns-total">${icon('crown')} ${count} / ${MAPS.length * 3} coronas</span>
  </div><div class="worlds">${cards}</div>
- <div class="atlas-footer"><p>Conquista cada mundo sin dejar escapar a nadie para conseguir sus tres coronas.</p></div>
+ <div class="atlas-footer">${entry(daily, { icon, relicIcon })}<p>Conquista cada mundo sin dejar escapar a nadie para conseguir sus tres coronas.</p></div>
  </div>`;
 }

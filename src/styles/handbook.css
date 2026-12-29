@@ -375,3 +375,152 @@ kbd {
     min-height: 31px;
   }
 }
+
+/* Direct damage is capped at the target's remaining HP by the simulation. */
+.battle-log {
+  margin: 0 0 14px;
+  padding: 12px 14px;
+  border: 2px solid #d59b49;
+  border-radius: 13px;
+  background: #fff3bf;
+  box-shadow:
+    inset 0 2px white,
+    inset 0 -3px #f2cf7d;
+}
+.battle-log summary {
+  font: 400 18px var(--label);
+  color: #773914;
+  cursor: pointer;
+}
+.log-sums {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  justify-content: center;
+  flex-wrap: wrap;
+  margin: 8px 0;
+}
+.log-sums span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font: 400 17px var(--label);
+}
+.log-sums .art {
+  width: 26px;
+  height: 26px;
+}
+.log-rows {
+  display: grid;
+  gap: 4px;
+  padding-right: 2px;
+  max-height: min(350px, 38vh);
+  overflow: auto;
+  scrollbar-width: thin;
+}
+.piece-result {
+  display: grid;
+  grid-template-columns: 38px minmax(100px, 0.68fr) minmax(58px, 1fr) 68px;
+  gap: 8px;
+  align-items: center;
+  text-align: left;
+  background: #fff9e6;
+  min-height: 54px;
+  padding: 6px 11px 6px 7px;
+  border-radius: 9px;
+  line-height: 1.13;
+}
+.piece-result .portrait {
+  width: 100%;
+  height: 43px;
+  filter: drop-shadow(0 2px 1px #461a2f88);
+}
+button.piece-result:hover,
+button.piece-result:focus-visible {
+  background: #c9ecff;
+  outline: 2px solid #5babdc;
+  outline-offset: -2px;
+  filter: none;
+}
+.log-identity {
+  display: grid;
+  gap: 3px;
+}
+.log-identity b {
+  font: 400 17px var(--label);
+}
+.battle-log small {
+  display: block;
+  color: #644858;
+  font-size: 14px;
+}
+.battle-log > small {
+  margin-top: 9px;
+  text-align: center;
+}
+.damage-score {
+  display: grid;
+  gap: 5px;
+}
+.damage-score b {
+  font: 400 17px/1 var(--label);
+  text-align: right;
+}
+.damage-score i {
+  width: 100%;
+  height: 9px;
+  display: block;
+  border-radius: 7px;
+  background: #d7c6bb;
+}
+.damage-score i i {
+  background: linear-gradient(180deg, var(--paint), var(--edge));
+}
+.kill-score {
+  font-size: 15px;
+  text-align: right;
+  font-weight: 650;
+}
+@media (max-width: 530px) {
+  .battle-log {
+    padding: 9px 7px;
+  }
+  .log-sums {
+    gap: 7px;
+  }
+  .log-sums span {
+    font-size: 15px;
+    gap: 2px;
+  }
+  .piece-result {
+    grid-template-columns: 31px minmax(82px, 1.1fr) minmax(39px, 1fr) 53px;
+    padding: 4px;
+    gap: 4px;
+  }
+  .log-identity b,
+  .damage-score b {
+    font-size: 15px;
+  }
+  .kill-score {
+    font-size: 14px;
+  }
+  .log-rows {
+    max-height: 34vh;
+  }
+}
+.performance {
+  display: block;
+  text-align: center;
+  font-size: 14px;
+  color: #604357;
+  margin: 4px 0;
+  font-weight: 600;
+  line-height: 1.2;
+}
+.performance:empty {
+  display: none;
+}
+#panel .performance {
+  padding: 4px;
+  margin: 0 6px 5px;
+}

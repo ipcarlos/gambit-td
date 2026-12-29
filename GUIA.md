@@ -14,6 +14,18 @@ Abre [Gambit TD](https://carlosizquierdo.es/gambit-td/) o su [espejo en GitHub P
 
 **Un primer experimento** es colocar una torre en C6 y un alfil en D6 en el Bosque de los reyes. Juntos disparan más rápido. Mueve la torre de C6 a C4 y compara el alcance. Puedes deshacer los cambios con Z hasta iniciar la oleada.
 
+## Lee tu defensa
+
+Pulsa la diana o la tecla **C** durante la preparación. Cada cifra cuenta las piezas que pueden disparar a esa casilla. Las casillas sin cobertura se marcan en rojo. Mientras buscas una posición para una pieza, las cifras se actualizan antes de que confirmes el movimiento.
+
+Al tocar una pieza, la ficha de acciones se abre junto a ella. Indica el daño y la cadencia con tus bonificaciones. Abre **Oleada** y despliega **Daño por pieza** para revisar el último asalto. La clasificación distingue bajas e impactos y cuenta solo los puntos de vida que quitó cada golpe. Entre oleadas puedes pulsar una fila para localizar esa pieza.
+
+## Reto diario
+
+Abre **Mundos** y elige **Reto diario**. Cada día a las 00:00 UTC cambia el problema para todos los jugadores. Tienes una vida, un presupuesto fijo y una sola oleada. Puedes deshacer y recuperar todo el oro de una pieza al venderla. Cuando inicias la prueba se bloquean las compras y no hay hechizo de hielo.
+
+Prueba la estrategia tantas veces como quieras. Al volver a intentarlo podrás ajustar la misma formación. El objetivo es que nadie escape y que sobre el mayor oro posible. La marca y el último despliegue del día se guardan aparte de las campañas y los infinitos.
+
 ## Reliquias e infinito
 
 Elige una de tres reliquias al superar las oleadas 3, 7, 11, 15, 19, 23 y 27. Tienes dos cambios de oferta por partida. Los iconos bajo la fila de controles abren el inventario. Algunas reliquias, como Tesoro real, se cobran al elegirlas. Otras, como Tributo, surten efecto en cada baja.
@@ -59,7 +71,8 @@ Dos piezas diferentes que se tocan por un lado o una esquina activan un vínculo
 | V | Alternar entre 1×, 2× y 3× |
 | P | Pausar o continuar |
 | S | Abrir sinergias |
-| M | Cambiar de mundo |
+| M | Abrir Mundos o volver al menú del reto |
+| C | Mostrar u ocultar la cobertura |
 | Z | Deshacer durante la preparación |
 | Esc | Cancelar la acción, cerrar el menú o pausar |
 
@@ -75,6 +88,7 @@ Se necesita Node.js reciente con npm para recompilar. Desde esta carpeta, ejecut
 - `npm run balance` compara estrategias automáticas. Para repetir cada estrategia en más partidas, usa por ejemplo `RUNS=64 npm run balance`.
 - `npm test` comprueba el motor con una simulación a 60 pasos por segundo. Incluye una partida ganadora reproducible y otra que acaba en derrota.
 - `node tests/browser.mjs` prueba el archivo compilado en Chromium con Playwright. Admite `--mobile` para la interacción táctil, `--webkit` para WebKit y `--final` para arrancar justo antes del último asalto. Requiere los navegadores correspondientes de Playwright.
+- `node tests/daily-browser.mjs` prueba el reto de una fecha fija y comprueba el regreso a la campaña. `node tests/popover-browser.mjs` comprueba la colocación de la ficha en las 43 casillas libres del bosque con ocho tamaños de pantalla.
 - [src/game.js](src/game.js) concentra el equilibrio, las rutas, los enemigos, los ataques y la economía.
 - [src/models.js](src/models.js), [src/board.js](src/board.js) y [src/scene.js](src/scene.js) contienen los modelos y las animaciones. En WebGL por software se conserva una capa prerenderizada del tablero.
 - [src/main.js](src/main.js), [src/ui.js](src/ui.js) y [src/ui.css](src/ui.css) gestionan los controles y la interfaz.

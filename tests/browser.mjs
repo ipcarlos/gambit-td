@@ -56,7 +56,7 @@ try {
     await click('#speed');
     await click('#action');
     await page.waitForFunction(
-      () => document.querySelector('#announcer').innerText.includes('rey oscuro'),
+      () => !!document.querySelector('#royals:not([hidden]) [data-enemy=king]'),
       null,
       { timeout: 30000 },
     );
@@ -72,10 +72,19 @@ try {
     assert.equal(await text('#waveNo'), String(WAVES + 1));
     assert.match(await text('#wave'), /∞/);
     await shot('infinity');
+    await click('#survey');
+    assert.equal(await page.locator('#survey').getAttribute('aria-pressed'), 'true');
+    await page.keyboard.press('c');
+    assert.equal(await page.locator('#survey').getAttribute('aria-pressed'), 'false');
     await click('#wave');
     await wait('.threat');
     await shot('infinity-preview');
-    await click('#modal .close');
+    await click('.battle-log summary');
+    assert.ok((await page.locator('.piece-result').count()) > 0);
+    await page.locator('.piece-result').first().click();
+    await wait('#panel[data-side]');
+    assert.match(await text('#panel .performance'), /Oleada 30/);
+    await page.keyboard.press('Escape');
     assert.equal(await page.locator('#relicTray button').count(), 7);
     if ((await text('#speed')) === '1×') {
       await click('#speed');

@@ -250,20 +250,44 @@
 .coverage .link-label {
   margin-bottom: 0;
 }
-#undo {
+#planning {
   position: absolute;
+  display: flex;
+  align-items: center;
+  gap: 9px;
   left: 2.05%;
   top: calc(var(--top) + var(--round) + 43px);
   z-index: 3;
-  --a: #8ee9ff;
-  --b: #469cff;
-  --c: #1760ca;
-  --d: #204990;
-  min-height: 36px;
-  padding: 6px 12px;
+  pointer-events: none;
 }
-#undo svg {
-  stroke-width: 2.65;
+#planning button {
+  min-height: 36px;
+  padding: 6px 11px;
+  pointer-events: auto;
+}
+#planning svg {
+  stroke-width: 2.45;
+}
+#planning #survey {
+  --a: #e59eff;
+  --b: #a058f4;
+  --c: #7630bb;
+  --d: #511478;
+}
+#planning #survey[aria-pressed='true'] {
+  --a: #e6ff83;
+  --b: #81ce12;
+  --c: #379b17;
+  --d: #16681d;
+}
+@media (max-aspect-ratio: 1.6/1) {
+  #planning span {
+    display: none;
+  }
+  #planning button {
+    width: 37px;
+    padding: 0;
+  }
 }
 #relicTray {
   position: absolute;
@@ -390,7 +414,7 @@
     top: calc(var(--top) + var(--round) + 19px);
     flex-wrap: nowrap;
   }
-  #undo {
+  #planning {
     top: calc(var(--top) + var(--round) + 32px);
   }
 }
@@ -446,15 +470,18 @@
   #hint .link-label {
     font-size: 13px;
   }
-  #undo {
+  #planning {
     top: calc(var(--top) + var(--round) * 2 + 34px);
     left: 4%;
+    gap: 6px;
+  }
+  #planning button {
     min-height: 30px;
     width: 34px;
     height: 30px;
     padding: 0;
   }
-  #undo span {
+  #planning span {
     display: none;
   }
   #relicTray {
@@ -488,8 +515,10 @@
   #panel .diagram {
     display: none;
   }
-  #undo {
+  #planning {
     top: calc(var(--top) + var(--round) + 18px);
+  }
+  #planning button {
     min-height: 27px;
     padding: 3px 8px;
     font-size: 13px;
@@ -514,10 +543,10 @@
 #shade {
   -webkit-backdrop-filter: blur(4px);
 }
-#game.in-dialog :is(header, footer, #previewWave, #announcer, #relicTray, #undo) {
+#game.in-dialog :is(header, footer, #previewWave, #announcer, #relicTray, #planning) {
   opacity: 0.22;
 }
-#game :is(header, footer, #previewWave, #announcer, #relicTray, #undo) {
+#game :is(header, footer, #previewWave, #announcer, #relicTray, #planning) {
   transition: opacity 0.2s ease-out;
 }
 #relicTray button {
@@ -581,7 +610,7 @@
     --coin-size: clamp(25px, 6.65vw, 38px);
     top: calc(var(--top) + var(--round) * 2 + 29px);
   }
-  #undo {
+  #planning {
     top: calc(var(--top) + var(--round) * 2 + 28px);
   }
 }
@@ -693,5 +722,292 @@
   #hint.south:not(.hover-tip) {
     top: calc(var(--top) + var(--round) + 21px);
     bottom: auto;
+  }
+}
+
+/* Persistent health bars keep a boss warning clear of the damage numbers. */
+.boss-notice {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+#royals {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  top: calc(var(--top) + var(--round) + 10px);
+  pointer-events: none;
+  z-index: 3;
+  gap: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  transition: opacity 0.2s;
+}
+.in-dialog #royals {
+  opacity: 0.15;
+}
+.boss-meter {
+  --bar: #fe4434;
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  background: linear-gradient(180deg, #543048, #352347);
+  border: 2px solid #2a142e;
+  border-radius: 11px;
+  padding: 0.15em 0.51em 0.49em 1.94em;
+  color: #fffbec;
+  box-shadow:
+    0 2px #160d1fb0,
+    inset 0 2px #ffd79a4d;
+  font: 400 clamp(14px, 1.82vh, 21px)/1 var(--label);
+  text-shadow: 0 2px 0 #180e25;
+  -webkit-text-stroke: 0.115em #180e25;
+  paint-order: stroke fill;
+  white-space: nowrap;
+}
+.boss-meter .portrait {
+  position: absolute;
+  left: -0.14em;
+  bottom: -0.06em;
+  width: 2em;
+  height: 2.41em;
+  filter: drop-shadow(0 1px 1px #ffbd52) drop-shadow(0 2px 1px #150922);
+}
+.boss-meter b {
+  color: #ffebbe;
+  font-weight: 400;
+  font-size: 0.95em;
+}
+.boss-meter .life-line {
+  position: absolute;
+  left: 1.88em;
+  right: 0.43em;
+  height: 0.3125em;
+  bottom: 0.11em;
+  border-radius: 5px;
+  background: #1a101e;
+  overflow: hidden;
+}
+.boss-meter .life-line i {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: var(--bar);
+  box-shadow: inset 0 1px #ffffff91;
+  transform-origin: left;
+  transition: transform 0.125s;
+}
+.boss-meter[data-enemy='empress'] {
+  --bar: #ff5991;
+}
+.boss-meter.charging {
+  --bar: #ffdb58;
+  background: #e84038;
+}
+.boss-meter.iced {
+  --bar: #96faff;
+  background: #2262a3;
+}
+.boss-present #announcer {
+  top: auto;
+  bottom: calc(var(--bottom) + var(--cardH) + 26px);
+}
+#royals.below {
+  top: var(--below);
+  transform: translate(-50%, -50%);
+  gap: 10px;
+  max-width: 92vw;
+}
+.boss-present #royals.below ~ #previewWave {
+  visibility: hidden;
+}
+#royals.squeeze {
+  left: 3.6%;
+  transform: none;
+  top: calc(var(--top) + 2 * var(--round) + 35px);
+  width: 22%;
+  gap: 3px;
+  justify-content: flex-start;
+}
+#royals.squeeze .boss-meter span,
+#royals.below:has(.boss-meter + .boss-meter) .boss-meter span {
+  display: none;
+}
+#royals.squeeze .boss-meter {
+  font-size: 13px;
+  gap: 1px;
+  padding-left: 1.72em;
+}
+#royals.squeeze .boss-meter + .boss-meter {
+  display: none;
+}
+#royals.squeeze .boss-meter .life-line {
+  left: 1.55em;
+}
+@media (min-aspect-ratio: 1.1/1) and (max-height: 730px) {
+  #royals {
+    top: calc(var(--top) + var(--round) + 7px);
+  }
+  .boss-meter {
+    font-size: 13px;
+  }
+}
+@media (orientation: landscape) and (max-height: 590px) {
+  #royals {
+    top: calc(var(--top) + var(--round) + 24px);
+    left: 2%;
+    transform: none;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 9px;
+  }
+  .boss-meter {
+    font-size: 13px;
+  }
+  .boss-meter span {
+    display: none;
+  }
+}
+
+/* The pointer stays attached to the miniature, even at a corner of the board. */
+#game #panel[data-side],
+#game #hint.field-tip[data-side] {
+  width: var(--popup-w);
+  max-width: calc(100vw - 16px);
+  min-height: 0;
+  max-height: none;
+  overflow: visible;
+  inset: var(--float-top) auto auto var(--float-left);
+  transform: none;
+  transform-origin: var(--float-pinX) var(--float-pinY);
+}
+#game #panel[data-side] {
+  z-index: 6;
+}
+#panel .panel-scroll {
+  border-radius: 16px;
+  max-height: var(--popup-cap, none);
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #b07a47 transparent;
+}
+#panel[data-side] .toolbar {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+#panel[data-side] .toolbar button:last-child:nth-child(odd) {
+  grid-column: span 2;
+}
+#game :is(#panel, #hint)[data-side]::before,
+#game :is(#panel, #hint)[data-side]::after {
+  content: '';
+  position: absolute;
+  pointer-events: none;
+  z-index: 1;
+  left: calc(var(--float-pinX) - 3px);
+  top: calc(var(--float-pinY) - 3px);
+  width: 30px;
+  height: 30px;
+  background: #34203a;
+  clip-path: polygon(0 50%, 52% 0, 52% 100%);
+  transform: translate(-50%, -50%) rotate(var(--pin-turn, 0deg));
+}
+#game :is(#panel, #hint)[data-side]::after {
+  clip-path: polygon(12% 50%, 62% 7%, 62% 93%);
+  background: var(--pointer-ink, #fff7df);
+}
+[data-side='left'] {
+  --pin-turn: 180deg;
+}
+[data-side='below'] {
+  --pin-turn: 90deg;
+  --pointer-ink: var(--paint);
+}
+[data-side='above'] {
+  --pin-turn: -90deg;
+  --pointer-ink: #f6cc92;
+}
+#panel[data-pack='short'] .pc-info p,
+#panel[data-pack='small'] .pc-info p,
+#panel:is([data-pack='small'], [data-pack='short']) .diagram {
+  display: none;
+}
+#panel:is([data-pack='small'], [data-pack='short']) .pc-info {
+  padding: 7px 8px 4px;
+  min-height: 0;
+}
+#panel:is([data-pack='small'], [data-pack='short']) .pc-stats {
+  justify-content: center;
+  gap: 14px;
+  margin: 0;
+  font-size: 14px;
+}
+#panel:is([data-pack='small'], [data-pack='short']) .pc-head {
+  min-height: 38px;
+  padding-block: 6px;
+}
+#panel:is([data-pack='small'], [data-pack='short']) .pc-links {
+  justify-content: center;
+}
+#panel:is([data-pack='small'], [data-pack='short']) .pc-links button {
+  font-size: 14px;
+}
+#panel[data-pack='small'] .pc-links,
+#panel[data-pack='small'] .performance {
+  display: none;
+}
+#panel[data-pack='small'] .level-preview {
+  padding: 2px 6px;
+  margin-block: 0 6px;
+}
+#panel[data-pack='small'] .toolbar {
+  margin: 4px 8px 7px;
+  gap: 7px;
+}
+#panel[data-pack='small'] .toolbar button {
+  min-height: 33px;
+  padding: 4px 2px;
+}
+#panel[data-side] .close {
+  top: 4px;
+}
+#panel[data-side] .pc-head {
+  z-index: 2;
+}
+@media (min-width: 950px) and (min-height: 610px) {
+  #panel[data-side] .toolbar button {
+    font-size: clamp(15px, 1.08vw, 17px);
+  }
+}
+@media (max-width: 600px) {
+  #panel[data-side] .toolbar button {
+    font-size: 15px;
+  }
+  #panel[data-side] .pc-info {
+    gap: 9px;
+  }
+}
+
+@media (max-height: 450px) and (orientation: landscape) {
+  #panel[data-side] .toolbar button {
+    font-size: 14px;
+    min-height: 32px;
+    padding: 4px 2px;
+  }
+  #panel[data-side] .toolbar {
+    margin-inline: 6px;
+    gap: 8px 5px;
+  }
+  #panel[data-side] .pc-head {
+    padding-left: 9px;
+  }
+  #panel[data-side] .pc-head h3 {
+    font-size: 17px;
   }
 }

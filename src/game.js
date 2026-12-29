@@ -177,6 +177,33 @@ export function links(towers, t) {
   }
   return result;
 }
+// Reports are optional save data. A corrupt report can be discarded without
+// losing a valid campaign or trusting arbitrary strings in the UI.
+function previousRound(data, cleared) {
+  const valid = (x) => Number.isSafeInteger(x) && x >= 0;
+  if (
+    !data ||
+    data.n !== cleared ||
+    !cleared ||
+    !Array.isArray(data.rows) ||
+    data.rows.length > 512 ||
+    ![data.gold, data.loss, data.kills].every(valid)
+  )
+    return null;
+  const rows = [];
+  for (const raw of data.rows) {
+    if (
+      !raw ||
+      !inside(raw.x, raw.y) ||
+      !KEYS.includes(raw.type) ||
+      ![raw.id, raw.damage, raw.kills, raw.hits].every(valid)
+    )
+      return null;
+    const { x, y, id, type, damage, kills, hits } = raw;
+    rows.push({ x, y, id, type, damage, kills, hits });
+  }
+  return { n: data.n, gold: data.gold, loss: data.loss, kills: data.kills, rows };
+}
 const targets = ['Primero', 'Más vida', 'Más rápido', 'Apoyo'];
 const direction = (t, e) => Math.sign(e.cx - t.x) + 3 * Math.sign(e.cy - t.y);
 export class Game {
@@ -196,6 +223,7 @@ export class Game {
     this.units = [];
     this.events = [];
     this.serial = 0;
+    this.tallies = new Map();
     this.towers = [];
     this.goal = WAVES;
     this.rerolls = 2;
@@ -254,6 +282,7 @@ export class Game {
     this.frozen = 0;
     this.spell = false;
     this.elapsed = 0;
+    this.report = previousRound(save?.report, this.cleared);
     this.connect();
   }
   save() {
@@ -281,6 +310,7 @@ export class Game {
       serial,
       towers,
       ...(this.phase === 'won' ? { crowned: true } : {}),
+      ...(this.report ? { report: this.report } : {}),
     };
   }
   schedule(n = this.n) {
@@ -328,6 +358,20 @@ export class Game {
       Object.assign(t, this.stats(t));
     }
   }
+  coverage(probe = null) {
+    const moving = probe?.id && this.towers.find((t) => t.id === probe.id);
+    // Compare hypothetical moves to the actual position, without firing shots
+    // or counting the old and new locations of a single piece twice.
+    const cells = this.path.map((p) => {
+      let count = 0;
+      for (const t of this.towers) if (sees(t, p.x, p.y)) count++;
+      const extra = (probe && sees(probe, p.x, p.y) ? 1 : 0) - (moving && sees(moving, p.x, p.y) ? 1 : 0);
+      return { ...p, count: count + extra, extra };
+    });
+    const covered = cells.filter((p) => p.count > 0).length;
+    const before = cells.filter((p) => p.count > p.extra).length;
+    return { cells, covered, delta: covered - before };
+  }
   stats({ type, level = 1, links = new Set() }) {
     const base = TYPES[type],
       factor = [1, 1.82, 3.15][level - 1];
@@ -362,6 +406,7 @@ export class Game {
     const t = this.create(type, x, y, TYPES[type].cost);
     this.gold -= t.spent;
     this.towers.push(t);
+    if (this.phase === 'fight') this.tally(t);
     this.connect();
     this.event('place', { t });
     return t;
@@ -407,9 +452,33 @@ export class Game {
   priority(t) {
     return targets[t.priority];
   }
+  tally(t) {
+    if (!this.tallies.has(t.id)) {
+      const { id, x, y, type } = t;
+      this.tallies.set(id, { id, x, y, type, damage: 0, hits: 0, kills: 0 });
+    }
+    return this.tallies.get(t.id);
+  }
+  contribution(t) {
+    if (this.phase === 'fight') return this.tallies.get(t.id);
+    return this.report?.rows.find((row) => row.id === t.id);
+  }
+  summary(bonus = 0) {
+    return {
+      n: this.n,
+      kills: this.round.kills,
+      gold: this.round.gold + bonus,
+      loss: this.round.loss,
+      rows: [...this.tallies.values()].sort(
+        (a, b) => b.damage - a.damage || b.kills - a.kills || a.id - b.id,
+      ),
+    };
+  }
   start() {
     if (this.phase !== 'build' || !this.towers.length) return false;
     this.phase = 'fight';
+    this.tallies.clear();
+    for (const t of this.towers) this.tally(t);
     this.round = { kills: 0, loss: 0, gold: 0 };
     this.snapshots.length = 0;
     this.incoming = assault(this.n, this.map, this.goal);
@@ -474,6 +543,12 @@ export class Game {
         (this.has('spear') && e.hp >= 0.8 * e.max ? 1.35 : 1) *
         (this.has('flame') && e.hp < 0.25 * e.max ? 1.45 : 1),
     );
+    if (this.phase === 'fight') {
+      const record = this.tally(t);
+      record.damage += Math.min(e.hp, damage);
+      record.hits++;
+      if (e.hp <= damage) record.kills++;
+    }
     e.hp -= damage;
     e.flash = 0.11;
     if (e.type !== 'shade') {
@@ -487,7 +562,7 @@ export class Game {
     if (t.links.has('mark')) e.mark = 2;
     this.event('hit', { e, t, damage, critical });
     if (e.hp <= 0) {
-      const reward = stats.gold + (this.has('tax') ? 2 : 0);
+      const reward = this.bounty(e.type);
       this.gold += reward;
       this.round.gold += reward;
       this.round.kills++;
@@ -527,6 +602,9 @@ export class Game {
     t.shots++;
     const critical = t.links.has('crit') && t.shots % 3 === 0;
     enemies.forEach((e, i) => this.hit(t, e, critical, i > 0 && t.type === 'rook' ? 0.58 : 1));
+  }
+  bounty(type) {
+    return FOES[type].gold + (this.has('tax') ? 2 : 0);
   }
   loss(type) {
     if (FOES[type].boss && this.n === this.goal) return 10;
@@ -597,12 +675,14 @@ export class Game {
     this.frozen = 0;
     this.spell = false;
     if (this.n === this.goal) {
+      this.report = this.summary();
       this.phase = 'won';
       this.event('won');
       return;
     }
     const bonus = this.goal === CLASSIC ? 40 + 3 * Math.min(this.n, CLASSIC) : 32 + Math.min(this.n, 30);
     this.gold += bonus;
+    this.report = this.summary(bonus);
     this.phase = 'build';
     if (rewardAt(this.n, this.goal)) {
       const deck = Object.keys(GIFTS).filter((k) => !this.has(k));

@@ -69,7 +69,7 @@ export class Journal {
     if (this.slot === 'endless' && !this.worlds[this.map].victory) this.slot = 'campaign';
   }
   save(g) {
-    if (g.phase === 'fight') return;
+    if (g.challenge || g.phase === 'fight') return;
     const slot = g.endless ? 'endless' : 'campaign';
     this.map = g.map;
     this.slot = slot;

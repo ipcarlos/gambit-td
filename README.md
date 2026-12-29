@@ -16,7 +16,9 @@
 
 Una torre domina una recta. Un alfil cubre las diagonales. **Júntalos y ambos dispararán más rápido.** Explora tres mundos, combina seis parejas y elige entre doce reliquias. Sobrevive a las **30 oleadas** para abrir el modo infinito.
 
-**Ratón, teclado o pantalla táctil.** Pulsa `1`–`4` para elegir pieza, `Espacio` para iniciar la oleada o congelar enemigos y `P` para pausar.
+¿Tienes un minuto? En **Mundos → Reto diario** tienes una vida y una oleada para resolver el problema del día.
+
+**Ratón, teclado o pantalla táctil.** Pulsa `1`–`4` para elegir pieza, `Espacio` para iniciar la oleada o congelar enemigos, `C` para ver la cobertura y `P` para pausar.
 
 [Guía de juego](GUIA.md) · [Diseño y equilibrio](DISENO.md) · [Arte y sonido](ARTE.md)
 

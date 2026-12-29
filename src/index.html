@@ -39,10 +39,14 @@
         <button id="pause" class="round" aria-label="Pausa y opciones" title="Pausa y opciones (P)"></button>
       </nav>
     </header>
+    <div id="royals" role="group" aria-label="Jefes en el tablero" hidden></div>
     <div id="announcer" role="status" aria-live="polite"></div>
     <button id="previewWave" data-cmd="wave" hidden></button>
     <div id="relicTray" aria-label="Reliquias conseguidas" hidden></div>
-    <button id="undo" data-cmd="undo" title="Deshacer el último cambio (Z)" hidden>Deshacer</button>
+    <div id="planning">
+      <button id="undo" data-cmd="undo" title="Deshacer el último cambio (Z)" hidden>Deshacer</button>
+      <button id="survey" class="quiet" data-cmd="survey" title="Ver la cobertura del camino (C)" aria-pressed="false" hidden></button>
+    </div>
     <aside id="panel" hidden></aside>
     <div id="hint" hidden></div>
     <footer>

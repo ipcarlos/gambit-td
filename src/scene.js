@@ -1,4 +1,6 @@
 import * as T from 'three';
+import { Spells } from './effects.js';
+import { Pieces } from './instances.js';
 import { makePortraits } from './portraits.js';
 const { clamp } = T.MathUtils;
 import { makeValley } from './world/index.js';
@@ -89,7 +91,7 @@ const crosshair = texture(96, (c) => {
 const shadowMat = flat(0x170903, 0.94, { map: shadeTex });
 const onePlane = new T.PlaneGeometry(1, 1);
 const segment = new T.CylinderGeometry(1, 1, 1, 6);
-const speck = new T.OctahedronGeometry(1);
+const penumbra = new T.Color(0x12121c);
 function floor(parent, x, y, z, size, mat) {
   const b = mesh(parent, onePlane, mat, x, y, z);
   b.scale.setScalar(size);
@@ -124,8 +126,7 @@ function beam(parent, a, b, material, r) {
 function dispose(root, shared = false) {
   root.traverse((o) => {
     if (!o.material || o.userData.template) return;
-    if (!shared && !o.isSprite && o.geometry !== onePlane && o.geometry !== segment && o.geometry !== speck)
-      o.geometry.dispose();
+    if (!shared && !o.isSprite && o.geometry !== onePlane && o.geometry !== segment) o.geometry.dispose();
     if (o.material === gold || o.material === shadowMat) return;
     if (o.material.map && ![glowTex, shadeTex, highlight, ringTex, crosshair].includes(o.material.map))
       o.material.map.dispose();
@@ -133,8 +134,9 @@ function dispose(root, shared = false) {
   });
   root.removeFromParent();
 }
-function piece(parent, type, hostile = false) {
-  const m = model(type, hostile);
+function piece(parent, type, hostile, compact) {
+  const m = model(type, hostile, compact);
+  m.visible = false;
   m.traverse((o) => {
     o.userData.template = true;
   });
@@ -206,6 +208,8 @@ export class Stage {
     front.position.set(0, 3, 7);
     this.scene.add(front);
     this.lights = { keyLight, rim, front };
+    this.spells = new Spells(this.scene, { glow: glowTex, shadow: shadeTex, ring: ringTex });
+    this.figures = new Pieces(this.scene, this.software);
     this.units = new Map();
     this.towers = new Map();
     this.fx = [];
@@ -250,7 +254,10 @@ export class Stage {
     this.fx = [];
     this.nums = [];
     this.bonds = [];
-    this.bondLayer = group(this.map);
+    this.spells.reset();
+    this.survey = null;
+    this.surveyFade = 0;
+    this.showSurvey = false;
     this.bondKey = null;
     this.game = game;
     this.board = makeBoard(this.map, game);
@@ -323,7 +330,8 @@ export class Stage {
       Math.abs(this.screen(v3(4.39, 0, 4.39)).x - w / 2) * 2 + 'px',
     );
     document.body.style.setProperty('--boardEnd', corner.y + 'px');
-    document.body.style.setProperty('--boardTop', this.screen(v3(0, 0, -4.32)).y + 'px');
+    this.boardTop = this.screen(v3(0, 0, -4.32)).y;
+    document.body.style.setProperty('--boardTop', this.boardTop + 'px');
     const small = ratio < 1 ? 0.74 : 0.92;
     this.portal.p.scale.setScalar(small);
     this.castle.p.scale.setScalar(small);
@@ -344,11 +352,25 @@ export class Stage {
     this.baked.width = this.canvas.width;
     this.baked.height = this.canvas.height;
     this.baked.getContext('2d').drawImage(this.canvas, 0, 0);
-    this.renderer.setPixelRatio(Math.min(dpr, Math.max(0.7, Math.sqrt(1000000 / (this.w * this.h)))));
+    this.renderer.setPixelRatio(Math.min(dpr, Math.max(0.57, Math.sqrt(835000 / (this.w * this.h)))));
   }
   screen(world) {
     const p = world.clone().project(this.camera);
     return { x: (1 + p.x) * 0.5 * this.w, y: (1 - p.y) * 0.5 * this.h };
+  }
+  // Project a stable silhouette. Recoil, hovering and the drop animation
+  // must not move action buttons away from the mouse while the player aims.
+  pieceBox(t) {
+    const level = 1.055 + (t.level - 1) * 0.067;
+    const height = { rook: 0.94, bishop: 1.24, knight: 1.2, queen: 1.25 }[t.type] * level;
+    const bottom = at(t, 0);
+    const cx = this.screen(bottom).x;
+    const top = this.screen(at(t, height)).y;
+    const foot = this.screen(bottom.clone().add(v3(0, 0, 0.39 * level))).y;
+    const mid = at(t, height * 0.45);
+    const left = this.screen(mid.clone().add(v3((t.type === 'knight' ? -0.47 : -0.384) * level, 0, 0))).x;
+    const right = this.screen(mid.clone().add(v3(0.39 * level, 0, 0))).x;
+    return { cx, cy: (top + foot) / 2, left, right, top, bottom: foot };
   }
   cellAt(x, y, checkPieces = true) {
     this.ray.setFromCamera(new T.Vector2((x / this.w) * 2 - 1, 1 - (y / this.h) * 2), this.camera);
@@ -380,19 +402,8 @@ export class Stage {
     for (const t of game.towers) {
       if (!this.towers.has(t.id)) {
         const root = group(this.map),
-          body = piece(root, t.type);
-        floor(root, 0, 0.009, 0.013, 1.16, shadowMat);
-        if (this.software) floor(root, 0.27, 0.005, 0.24, 1.3, flat(0x12121c, 0.33, { map: shadeTex }));
-        const ring = floor(
-          root,
-          0,
-          0.013,
-          0,
-          1,
-          flat(TYPES[t.type].color, 0.8, { map: ringTex, blending: T.AdditiveBlending }),
-        );
-        const aura = glow(root, 0, 0.2, 0.05, 1.24, TYPES[t.type].color, 0.28);
-        this.towers.set(t.id, { root, body, t, ring, aura, shot: 0, drop: 0 });
+          body = piece(root, t.type, false, this.software);
+        this.towers.set(t.id, { root, body, t, tint: new T.Color(TYPES[t.type].color), shot: 0, drop: 0 });
       }
       const node = this.towers.get(t.id);
       node.root.position.copy(at(t));
@@ -401,20 +412,14 @@ export class Stage {
     const bondKey = game.towers.map((t) => t.id + '@' + key(t.x, t.y)).join();
     if (this.bondKey !== bondKey) {
       this.bondKey = bondKey;
-      for (const b of [...this.bondLayer.children]) dispose(b, true);
+
       this.bonds = [];
       for (const t of game.towers)
         for (const { other } of links(game.towers, t)) {
           if (t.id > other.id) continue;
           const a = at(t, 0.086),
             b = at(other, 0.086);
-          const band = beam(this.bondLayer, a, b, flat(0xffcc48, 0.84), 0.022);
-          const pulse = glow(this.bondLayer, 0, 0, 0, 0.38, 0xffdb6a, 0.92);
-          const knot = mesh(this.bondLayer, speck, flat(0xffdc64, 0.91));
-          knot.position.copy(a).lerp(b, 0.5);
-          knot.scale.setScalar(0.077);
-          knot.rotation.x = 0.44;
-          this.bonds.push({ a, b, band, pulse, knot });
+          this.bonds.push({ a, b });
         }
     }
     for (const [id, obj] of this.units)
@@ -425,10 +430,7 @@ export class Stage {
     for (const e of game.units) {
       if (!this.units.has(e.id)) {
         const root = group(this.map),
-          body = piece(root, e.type, true);
-        const ring = floor(root, 0, 0.014, 0, 0.8, flat(0xff3843, 0.65, { map: ringTex }));
-        floor(root, 0, 0.006, 0.02, 0.88, shadowMat);
-        const aura = glow(root, 0, 0.359, 0.22, 0.93, 0xff3d24, 0.23);
+          body = piece(root, e.type, true, this.software);
         const ward = mesh(
           root,
           new T.IcosahedronGeometry(0.5, 1),
@@ -439,9 +441,52 @@ export class Stage {
         );
         ward.scale.y = 1.16;
         ward.visible = false;
-        this.units.set(e.id, { e, root, body, ring, aura, ward });
+        this.units.set(e.id, { e, root, body, tint: new T.Color(), ward });
       }
     }
+  }
+  setSurvey(data) {
+    this.showSurvey = !!data;
+    if (data) this.survey = data;
+    if (this.motion < 0.5) this.surveyFade = data ? 1 : 0;
+  }
+  drawSurvey(frameDt, ctx) {
+    if (!this.survey) return;
+    this.surveyFade = clamp(this.surveyFade + (this.showSurvey ? 1 : -1) * frameDt * 6.4, 0, 1);
+    const f = this.surveyFade;
+    if (!f) {
+      if (!this.showSurvey) this.survey = null;
+      return;
+    }
+    const r = clamp(Math.min(this.w, this.h) * 0.0196, 9, 23) * (0.8 + 0.2 * f);
+    ctx.save();
+    ctx.globalAlpha = f;
+    ctx.textBaseline = 'middle';
+    ctx.textAlign = 'center';
+    ctx.font = '400 ' + r * 1.14 + 'px Contador,Cartel,sans-serif';
+    for (const p of this.survey.cells) {
+      const a = this.screen(at(p, 0.075));
+      const width = p.count > 9 ? r * 1.25 : r;
+      const fill = p.count === 0 ? '#eb3445' : p.count === 1 ? '#e98b14' : '#10904f';
+      ctx.fillStyle = '#2a1937';
+      ctx.beginPath();
+      ctx.ellipse(a.x, a.y + 1, width + 2.6, r + 2.8, 0, 0, TAU);
+      ctx.fill();
+      ctx.fillStyle = fill;
+      ctx.beginPath();
+      ctx.ellipse(a.x, a.y, width, r, 0, 0, TAU);
+      ctx.fill();
+      ctx.lineWidth = p.extra ? 3 : 1.35;
+      ctx.strokeStyle = p.extra > 0 ? '#fff469' : p.extra < 0 ? '#ff8b89' : '#fff3c69d';
+      ctx.stroke();
+      ctx.lineWidth = r * 0.17;
+      ctx.strokeStyle = '#321a398c';
+      ctx.lineJoin = 'round';
+      ctx.strokeText(p.count, a.x, a.y + 0.8);
+      ctx.fillStyle = '#fff9da';
+      ctx.fillText(p.count, a.x, a.y);
+    }
+    ctx.restore();
   }
   clearPreview() {
     for (const obj of [...this.hint.children]) dispose(obj, true);
@@ -492,28 +537,7 @@ export class Stage {
     this.fx.push({ life: duration, duration, root, update });
   }
   burst(position, color, count = 14, distance = 0.65) {
-    this.effect(0.52, (p) => {
-      const g = glow(p, position.x, position.y, position.z, 1.52, color, 0.9);
-      const pieces = [],
-        mat = flat(color, 0.99);
-      for (let j = 0; j < count * this.motion; j++) {
-        const a = rand() * TAU,
-          rad = (0.15 + 0.93 * rand()) * distance;
-        const b = mesh(p, speck, mat);
-        b.position.copy(position);
-        pieces.push({ b, v: v3(rad * Math.cos(a), rand() * 0.82 + 0.13, rad * Math.sin(a)) });
-      }
-      return (u) => {
-        mat.opacity = 1 - u * u;
-        g.material.opacity = (1 - u) ** 4;
-        for (const { b, v } of pieces) {
-          b.position.copy(position).addScaledVector(v, u);
-          b.position.y -= 0.7 * u * u;
-          b.scale.setScalar((1 - u) * 0.056);
-          b.rotation.z += 0.13;
-        }
-      };
-    });
+    this.spells.scatter(position, color, count, distance, this.motion);
   }
   pulse(position, color, radius = 1.6) {
     this.effect(0.58, (p) => {
@@ -543,7 +567,23 @@ export class Stage {
     if (type === 'kill') {
       this.burst(at(e, 0.38), e.type === 'king' ? 0xffce42 : 0xff713b, e.type === 'king' ? 36 : 10);
       this.nums = this.nums.filter((f) => f.id !== e.id);
-      this.nums.push({ v: at(e, 0.79), msg: '+' + reward, color: '#ffdb5b', time: 0.74, total: 0.74 });
+      if (!reward) return;
+      const near = this.nums.find(
+        (n) => n.coins && n.time > 0.34 && n.v.distanceToSquared(at(e, 0.86)) < 1.6,
+      );
+      if (near) {
+        near.coins += reward;
+        near.msg = '+' + near.coins;
+        near.time = near.total;
+      } else
+        this.nums.push({
+          v: at(e, 0.86),
+          coins: reward,
+          msg: '+' + reward,
+          color: '#ffdb5b',
+          time: 0.61,
+          total: 0.61,
+        });
     }
     if (type === 'freeze') {
       this.pulse(v3(0, 0, 0), 0x92eaff, 12);
@@ -562,38 +602,7 @@ export class Stage {
       const color = critical ? '#ffe859' : TYPES[t.type].color;
       const a = at(t, t.type === 'rook' ? 0.91 : 1.027),
         b = at(e, 0.416);
-      this.effect(0.23, (p) => {
-        const mat = flat(color, 0.96, { blending: T.AdditiveBlending }),
-          core = flat(0xffffff, 0.98);
-        const beams = [];
-        const height = { rook: 0, knight: 1.9, bishop: 0.32, queen: 0.52 }[t.type];
-        const curve = new T.QuadraticBezierCurve3(
-          a,
-          a
-            .clone()
-            .lerp(b, 0.5)
-            .add(v3(0, height, 0)),
-          b,
-        );
-        const points = curve.getPoints(t.type === 'knight' ? 12 : t.type === 'rook' ? 1 : 5);
-        for (let i = 1; i < points.length; i++) {
-          beams.push(
-            beam(p, points[i - 1], points[i], mat, 0.054),
-            beam(p, points[i - 1], points[i], core, 0.017),
-          );
-        }
-        const trail = glow(p, 0, 0, 0, 0.822, color, 0.96);
-        const hit = glow(p, b.x, b.y, b.z, 1, color, 0.91);
-        return (u) => {
-          mat.opacity = (1 - u) * 0.86;
-          core.opacity = 1 - u;
-          trail.position.copy(curve.getPoint(Math.min(u * 3, 1)));
-          hit.material.opacity = 1 - u;
-          trail.material.opacity = 1 - u;
-          for (let i = 0; i < beams.length; i++)
-            beams[i].scale.x = beams[i].scale.z = (1 - u) * (i % 2 ? 0.02 : 0.07);
-        };
-      });
+      this.spells.fire(a, b, t.type, critical);
       if (critical) this.pulse(b, color, 0.88);
       if (e.hp > 0) {
         this.burst(b, color, 5, 0.34);
@@ -649,15 +658,13 @@ export class Stage {
       );
       glow.material.opacity = Math.sin(u * PI) * 0.88;
     }
-    for (const { a, b, pulse, knot, band } of this.bonds) {
-      const f = (Math.sin(m * 3 + a.x + b.z) + 1) * 0.5;
-      pulse.position.copy(a).lerp(b, 0.29 + f * 0.42);
-      knot.rotation.y = m * 1.6;
-      band.material.opacity = (game.phase === 'fight' ? 0.34 : 0.71) + 0.24 * f;
-    }
+    const fx = this.spells;
+    fx.begin(this.camera, fxDt);
+    for (const bond of this.bonds) fx.link(bond, m, game.phase === 'fight');
     if (this.ghost) this.ghost.position.y = 0.185 + 0.043 * Math.sin(m * 5);
+    this.figures.begin();
     for (const node of this.towers.values()) {
-      const { body, ring, t, aura } = node,
+      const { body, t, tint, root } = node,
         k = node.shot / 0.245,
         d = node.drop / 0.44;
       node.shot = Math.max(0, node.shot - dt);
@@ -668,11 +675,15 @@ export class Stage {
       body.rotation.y = 0.08 * Math.sin(m * 1.83 + t.id) + (t.type === 'knight' ? 0.17 : 0);
       body.rotation.z = 0.064 * swing * idle;
       body.scale.y = 1 + 0.009 * idle - 0.065 * swing;
-      ring.rotation.z = m * 0.8;
-      ring.material.opacity = (t.links.size ? 0.94 : 0.68) + idle * 0.15;
-      aura.material.opacity = 0.28 + 0.38 * k + 0.085 * idle;
+      this.figures.submit(t.type, body, game.endless);
+      const { x, z } = root.position,
+        r = root.scale.x;
+      fx.floor(x, 0.01, z + 0.013, 0.58 * r, shadowMat.color, 0.91, true);
+      if (this.software) fx.floor(x + 0.26, 0.007, z + 0.21, 0.65 * r, penumbra, 0.31, true);
+      fx.floor(x, 0.013, z, 0.5 * r, tint, (t.links.size ? 0.88 : 0.67) + idle * 0.13);
+      fx.flare(x, 0.2, z + 0.05, 0.62 * r, tint, 0.24 + 0.26 * k + 0.08 * idle);
     }
-    for (const { root, e, body, ring, aura, ward } of this.units.values()) {
+    for (const { root, e, body, tint, ward } of this.units.values()) {
       root.position.copy(at(e, 0.019));
       const cold = game.frozen > 0 || e.slow > 0;
       const phase = e.d * PI * 2.6;
@@ -682,16 +693,28 @@ export class Stage {
       body.position.y = 0.128 * Math.abs(Math.sin(phase));
       const hit = Math.max(e.flash, 0) * 6;
       body.scale.y = 1 - hit * 0.29;
-      ring.rotation.z = -m;
+      this.figures.submit(e.type, body, game.endless);
+
       ward.visible = e.shielded;
       if (ward.visible) ward.rotation.y = m * 0.79;
-      ring.material.color.set(
+      tint.set(
         cold ? 0x42caff : e.mark > 0 ? 0xffd028 : e.shielded ? 0x59ffdd : e.dash > 0 ? 0xfd2199 : 0xff3333,
       );
-      aura.material.color.copy(ring.material.color);
-      aura.material.opacity =
-        0.32 + hit + (cold ? 0.4 : 0) + (e.warning > 0 ? 0.6 + 0.37 * Math.sin(m * 13) : 0);
+      const { x, z } = root.position,
+        r = root.scale.x;
+      fx.floor(x, 0.024, z + 0.02, 0.44 * r, shadowMat.color, 0.91, true);
+      fx.floor(x, 0.032, z, 0.4 * r, tint, 0.68);
+      fx.flare(
+        x,
+        0.37 * r,
+        z + 0.22 * r,
+        0.465 * r,
+        tint,
+        0.27 + hit * 0.51 + (cold ? 0.31 : 0) + (e.warning > 0 ? 0.6 + 0.37 * Math.sin(m * 13) : 0),
+      );
     }
+    fx.finish();
+    this.figures.finish();
     for (let i = this.fx.length - 1; i >= 0; i--) {
       const f = this.fx[i];
       f.life -= fxDt;
@@ -721,48 +744,77 @@ export class Stage {
       c.fillText(message, x, y);
     };
     const scale = clamp(w / 1080, 0.72, 1.35);
+    // Reserve room for the HUD and for the most important labels first.
+    const occupied = [];
+    const fits = (x, y, r, d) =>
+      !occupied.some((q) => Math.abs(x - q.x) < q.r + r && Math.abs(y - q.y) < q.d + d);
+    const dense = game.units.length >= 9 || game.towers.length > 14;
+    const compact = w < 620;
+    const barH = compact ? 3 : 4;
     for (const { e } of this.units.values()) {
-      const p = this.screen(at(e, sizes[e.type] * 1.155));
-      const sz = (e.type === 'king' || e.type === 'empress' ? 49 : 28) * scale;
-      const x = Math.round(p.x - sz * 0.5),
-        y = Math.round(p.y);
-      c.fillStyle = '#2d100f';
-      c.fillRect(x - 1, y - 1, sz + 2, 6);
-      c.fillStyle = game.frozen > 0 ? '#99ecff' : '#fd4336';
-      c.fillRect(x, y, sz * Math.max(0, e.hp / e.max), 4);
-      c.fillStyle = '#fff7';
-      c.fillRect(x, y, sz * Math.max(0, e.hp / e.max), 1);
-      if (e.shielded) {
-        c.fillStyle = '#56fbdc';
-        c.fillRect(x, y - 2, sz, 2);
-      }
-      if (e.warning > 0) text('!', p.x, p.y - 4, '#ffb8f5', 21 * scale);
-      else if (e.stun > 0) text('✦', p.x, p.y - 2, '#ffec82');
+      const boss = e.type === 'king' || e.type === 'empress';
+      const p = this.screen(at(e, sizes[e.type] * 1.18));
+      const width = Math.round((boss ? 42 : compact ? 22 : 26) * scale);
+      let y = Math.round(p.y);
+      for (let j = 0; j < 4 && !fits(p.x, y, width * 0.5 + 1, barH); j++) y -= barH + 4;
+      const x = Math.round(p.x - width / 2);
+      const ratio = Math.max(0, e.hp / e.max);
+      occupied.push({ x: p.x, y: y + 1, r: width * 0.5 + 2, d: e.warning > 0 ? 14 : barH });
+      c.fillStyle = boss ? '#53214b' : '#34182e';
+      c.beginPath();
+      c.roundRect(x - 1, y - 1, width + 2, barH + 2, 2);
+      c.fill();
+      c.fillStyle = game.frozen > 0 ? '#99ecff' : e.shielded ? '#27e4c0' : boss ? '#ff3e87' : '#ff5743';
+      c.fillRect(x, y, width * ratio, barH);
+      c.fillStyle = '#fffb';
+      c.fillRect(x, y, width * ratio, 1);
+      if (e.warning > 0) text('!', p.x, y - 3, '#ffb8f5', 21 * scale);
+      else if (e.stun > 0) text('✦', p.x, y - 2, '#ffec82');
     }
+    c.globalAlpha = game.phase === 'fight' && dense ? 0.64 : 1;
     for (const t of game.towers) {
-      const p = this.screen(at(t, 0.05)),
-        b = this.screen(at(t, 0.05).add(v3(0, 0, 0.35)));
-      if (t.level > 1) text(t.level === 2 ? '★★' : '★★★', p.x, b.y + 4, '#ffe664', 10 * scale);
+      if (t.level <= 1) continue;
+      const p = this.screen(at(t, 0.05).add(v3(0, 0, 0.35)));
+      if (fits(p.x, p.y, 11 * scale, 4))
+        text(t.level === 2 ? '★★' : '★★★', p.x, p.y + 4, '#ffe664', 10 * scale);
     }
     if (dt) for (const n of this.nums) n.time -= dt;
     this.nums = this.nums.filter((n) => n.time > 0);
-    const used = [];
+    const priority = (n) => (n.coins ? 3 : n.critical ? 2 : 1);
+    this.nums.sort((a, b) => priority(b) - priority(a) || b.time - a.time);
+    let shown = 0;
+    const allowed = compact ? 5 : dense ? 8 : 12;
     for (const n of this.nums) {
+      if (shown >= allowed) break;
       const p = this.screen(n.v),
         u = 1 - n.time / n.total;
-      p.y -= 24 * u;
-      for (
-        let j = 0;
-        j < 3 && used.some((q) => Math.abs(p.x - q.x) < 28 * scale && Math.abs(p.y - q.y) < 14 * scale);
-        j++
-      )
-        p.y -= 14 * scale;
-      used.push(p);
-      c.globalAlpha = Math.min(1, n.time * 5);
-      text(n.msg, p.x, p.y, n.color, Math.round(15.5 * scale));
+      const central = Math.abs(p.x - w / 2) < Math.min(186, w * 0.31);
+      const band = this.boardTop + (central ? 17 : 0);
+      const size = Math.round((n.critical || n.coins ? 16 : dense ? 13.5 : 15) * scale);
+      const width = n.msg.length * size * 0.34 + 3;
+      const y = Math.max(band, p.y - 22 * u) - size * 0.48;
+      const x = p.x;
+      // Try both sides of the target instead of stacking text over a boss.
+      const options = [
+        [0, 0],
+        [width + 7, 0],
+        [-width - 7, 0],
+        [0, -size - 3],
+      ];
+      const target = options.find(
+        ([dx, dy]) => y + dy >= band - size * 0.6 && fits(x + dx, y + dy, width, size * 0.54),
+      );
+      if (!target) continue;
+      p.x = x + target[0];
+      p.y = y + target[1];
+      occupied.push({ x: p.x, y: p.y, r: width, d: size * 0.54 });
+      shown++;
+      c.globalAlpha = Math.min(1, n.time * 6);
+      text(n.msg, p.x, p.y + size * 0.46, n.color, size);
     }
     c.globalAlpha = 1;
     this.forest(c, w, h, tm);
+    this.drawSurvey(dt, c);
   }
   forest(c, w, h, tm) {
     // Motes drift across the scene, with smaller, dimmer spots over the board.

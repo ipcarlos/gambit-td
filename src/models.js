@@ -7,6 +7,7 @@ export const PI = Math.PI,
 export const group = (parent, x = 0, y = 0, z = 0) => {
   const o = new T.Group();
   parent.add(o);
+  if (parent.userData.compact) o.userData.compact = true;
   o.position.set(x, y, z);
   return o;
 };
@@ -62,29 +63,50 @@ export const solid = (color, metalness = 0, roughness = 0.68, emissive = 0) =>
 export const flat = (color, opacity = 1, params = {}) =>
   new T.MeshBasicMaterial({ color, transparent: opacity < 1, opacity, depthWrite: opacity === 1, ...params });
 export const box = (p, m, w, h, d, x, y, z, r = 0) =>
-  mesh(p, r ? new RoundedBoxGeometry(w, h, d, 1, r) : new T.BoxGeometry(w, h, d), m, x, y, z);
-export const ball = (p, m, r, x, y, z, n = 20) =>
-  mesh(p, new T.SphereGeometry(r, n, Math.max(6, (n / 1.5) | 0)), m, x, y, z);
+  mesh(
+    p,
+    r && !p.userData.compact ? new RoundedBoxGeometry(w, h, d, 1, r) : new T.BoxGeometry(w, h, d),
+    m,
+    x,
+    y,
+    z,
+  );
+export function ball(p, m, r, x, y, z, n = 20) {
+  const compact = p.userData.compact;
+  const across = compact ? Math.min(n, r < 0.07 ? 6 : 10) : n;
+  return mesh(p, new T.SphereGeometry(r, across, Math.max(compact ? 4 : 6, (across / 1.5) | 0)), m, x, y, z);
+}
 export const cyl = (p, m, top, base, h, x, y, z, n = 32) =>
-  mesh(p, new T.CylinderGeometry(top, base, h, n), m, x, y, z);
+  mesh(p, new T.CylinderGeometry(top, base, h, p.userData.compact ? Math.min(n, 14) : n), m, x, y, z);
 export function lathe(p, m, points, n = 40) {
   return mesh(
     p,
     new T.LatheGeometry(
       points.map(([x, y]) => new T.Vector2(x, y)),
-      n,
+      p.userData.compact ? Math.min(n, 16) : n,
     ),
     m,
   );
 }
 export function torus(p, m, r, t, x, y, z, n = 40) {
-  const b = mesh(p, new T.TorusGeometry(r, t, 8, n), m, x, y, z);
+  const b = mesh(
+    p,
+    new T.TorusGeometry(r, t, p.userData.compact ? 4 : 8, p.userData.compact ? Math.min(n, 16) : n),
+    m,
+    x,
+    y,
+    z,
+  );
   b.rotation.x = PI / 2;
   return b;
 }
 export function tube(p, m, r, points) {
   const path = new T.CatmullRomCurve3(points.map((x) => new T.Vector3(...x)));
-  return mesh(p, new T.TubeGeometry(path, 15, r, 6, false), m);
+  return mesh(
+    p,
+    new T.TubeGeometry(path, p.userData.compact ? 7 : 15, r, p.userData.compact ? 4 : 6, false),
+    m,
+  );
 }
 export function seedRandom(seed = 52) {
   return () => {
@@ -156,7 +178,7 @@ function horse(p, m, trim, eye) {
   const pts = [],
     idx = [],
     uv = [],
-    n = 28;
+    n = p.userData.compact ? 12 : 28;
   rings.forEach(([h, x, r, w], i) => {
     for (let j = 0; j < n; j++) {
       pts.push(x + r * Math.cos((TAU * j) / n), h, w * Math.sin((TAU * j) / n));
@@ -211,8 +233,9 @@ function horse(p, m, trim, eye) {
     [-0.314, 0.671, 0.118],
   ]);
 }
-function ally(type) {
+function ally(type, compact) {
   const p = new T.Group();
+  p.userData.compact = compact;
   lathe(p, gold, [
     [0.001, 0],
     [0.335, 0],
@@ -265,8 +288,9 @@ function ally(type) {
     ]);
     // The diagonal groove is cut into the mitre's surface.
     const rings = [];
-    for (let j = 0; j <= 54; j++) {
-      const t = j / 54;
+    const slices = compact ? 18 : 54;
+    for (let j = 0; j <= slices; j++) {
+      const t = j / slices;
       rings.push([0.197 * Math.pow(Math.sin(Math.pow(t, 0.69) * PI), 0.85), 0.695 + t * 0.455]);
     }
     const hat = lathe(p, ivory, rings, 48),
@@ -302,8 +326,9 @@ function ally(type) {
   }
   return batch(p);
 }
-function foe(type) {
+function foe(type, compact) {
   const p = new T.Group();
+  p.userData.compact = compact;
   lathe(
     p,
     midnight,
@@ -396,9 +421,10 @@ function foe(type) {
   return batch(p);
 }
 const templates = new Map();
-export function model(type, hostile = false) {
-  if (!templates.has(type)) templates.set(type, hostile ? foe(type) : ally(type));
-  return templates.get(type).clone();
+export function model(type, hostile = false, compact = false) {
+  const key = type + (compact ? '_compact' : '');
+  if (!templates.has(key)) templates.set(key, hostile ? foe(type, compact) : ally(type, compact));
+  return templates.get(key).clone();
 }
 export const sizes = {
   pawn: 0.84,

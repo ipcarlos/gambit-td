@@ -1,5 +1,7 @@
 import { Game, KEYS, TYPES, GIFTS, PAIRS, MAPS, WAVES, FOES, sees, links, inside, wave } from './game.js';
+import { DailyRecord, today } from './daily.js';
 import { Journal, storage } from './journal.js';
+import { anchor } from './popover.js';
 import { Stage } from './scene.js';
 import { wordmark, sprite, illustration } from './iconography.js';
 import { AudioFX } from './audio.js';
@@ -8,15 +10,24 @@ import { $, icon, cardHTML, modalHTML, inspector, hintHTML } from './ui.js';
 import { isBook } from './handbook.js';
 import { piecesOfConfetti } from './ceremony.js';
 import * as fx from './motion.js';
-import { relicIcon, portrait, towerTip } from './ui.js';
+import { relicIcon, portrait, towerTip, performanceLine } from './ui.js';
 const tray = $('#relicTray');
-const undo = $('#undo');
+const undo = $('#undo'),
+  survey = $('#survey');
+let surveying = false;
+survey.innerHTML = icon('target') + '<span>Cobertura</span>';
 undo.className = 'quiet';
 undo.innerHTML = icon('reload') + '<span>Deshacer</span>';
 undo.setAttribute('aria-label', 'Deshacer el último cambio');
 const journal = new Journal();
 const audio = new AudioFX(!!storage.read('gambito.v1.muted'), storage.read('gambitTD.sound'));
 let game = journal.load();
+let daily = new DailyRecord(storage);
+let returnGame = null;
+if (daily.active) {
+  returnGame = { game, speed: 1 };
+  game = daily.load();
+}
 let nextMap = game.map;
 let build = null,
   chosen = null,
@@ -57,9 +68,10 @@ try {
 }
 stage.motion = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0.12 : 1;
 const persist = () => {
-  const first = journal.persistent;
-  journal.save(game);
-  if (first && !journal.persistent)
+  const book = game.challenge ? daily : journal;
+  const first = book.persistent;
+  book.save(game);
+  if (first && !book.persistent)
     notice('Guardado local no disponible. El progreso durará hasta cerrar esta pestaña.');
 };
 const soundIcon = () => {
@@ -112,6 +124,55 @@ function notice(msg) {
 }
 let previewSignature = '';
 const mobileInfo = $('#previewWave');
+const bosses = $('#royals');
+const bossNodes = new Map();
+function royalGuard() {
+  const leaders = game.phase === 'fight' ? game.units.filter((e) => FOES[e.type].boss && e.hp > 0) : [];
+  const visible = !!leaders.length;
+  fx.appear(bosses, visible, { y: -6, duration: 185 });
+  document.body.classList.toggle('boss-present', visible);
+  if (!visible) return;
+  for (const [id, n] of bossNodes)
+    if (!leaders.some((e) => e.id === id)) {
+      n.row.remove();
+      bossNodes.delete(id);
+    }
+  for (const e of leaders) {
+    let el = bossNodes.get(e.id);
+    if (!el) {
+      const row = document.createElement('div');
+      row.className = 'boss-meter';
+      row.dataset.enemy = e.type;
+      row.setAttribute('role', 'meter');
+      row.setAttribute('aria-valuemin', '0');
+      row.setAttribute('aria-valuemax', '100');
+      row.setAttribute('aria-label', FOES[e.type].name);
+      row.innerHTML = portrait(e.type) + '<span></span><b></b><i class="life-line"><i></i></i>';
+      bosses.append(row);
+      el = {
+        row,
+        bar: row.querySelector('.life-line i'),
+        tag: row.querySelector('span'),
+        count: row.querySelector('b'),
+      };
+      bossNodes.set(e.id, el);
+      fx.phase(row);
+    }
+    const pct = Math.ceil((100 * e.hp) / e.max);
+    const alert =
+      game.frozen > 0 ? 'Congelado' : e.warning > 0 ? '¡Va a correr!' : e.dash > 0 ? '¡Carga!' : '';
+    const name = game.frozen > 0 && e.type === 'empress' ? 'Congelada' : alert || FOES[e.type].name;
+    if (el.tag.textContent !== name) el.tag.textContent = name;
+    el.row.classList.toggle('charging', !!alert && game.frozen <= 0);
+    el.row.classList.toggle('iced', game.frozen > 0);
+    if (el.percent !== pct) {
+      el.row.setAttribute('aria-valuenow', String(pct));
+      el.bar.style.transform = 'scaleX(' + pct / 100 + ')';
+      el.count.textContent = pct + ' %';
+      el.percent = pct;
+    }
+  }
+}
 // Keep the path free at small heights. Anchor the preview between the actual
 // projection of the front rim and the hand, including the raised chessmen.
 function layoutPreview() {
@@ -127,6 +188,9 @@ function layoutPreview() {
   document.body.style.setProperty('--handTop', hand.getBoundingClientRect().top + 'px');
   mobileInfo.dataset.size = !narrow || gap < 39 ? 'none' : roomy ? 'full' : 'short';
   mobileInfo.style.top = (top + bottom + 12) * 0.5 + 'px';
+  bosses.classList.toggle('below', narrow && gap >= 40);
+  bosses.classList.toggle('squeeze', narrow && gap < 40);
+  bosses.style.setProperty('--below', mobileInfo.style.top);
 }
 function wavePreview(combat) {
   if (mobileInfo.dataset.size === 'none') return;
@@ -134,7 +198,9 @@ function wavePreview(combat) {
   const key = [game.map, game.goal, game.n, combat, order.length].join();
   if (previewSignature === key) return;
   previewSignature = key;
-  const title = game.endless ? game.incoming.title : combat ? 'En combate' : MAPS[game.map].name;
+  const title =
+    game.challenge?.name ??
+    (game.endless ? game.incoming.title : combat ? 'En combate' : MAPS[game.map].name);
   const counts = new Map();
   for (const kind of order) counts.set(kind, 1 + (counts.get(kind) || 0));
   const summary = Array.from(counts, ([id, num]) => FOES[id].name + ' × ' + num).join(' · ');
@@ -152,37 +218,53 @@ function wavePreview(combat) {
 }
 function refreshHud() {
   audio.setScene(game.map, game.phase, game.endless, mode);
+  royalGuard();
   number('#hp', game.hp);
   number('#gold', game.gold);
-  number('#waveNo', game.n);
+  const dailyMode = !!game.challenge;
+  document.body.classList.toggle('daily', dailyMode);
+  if ($('.waveLabel').textContent !== (dailyMode ? 'Reto' : 'Oleada'))
+    $('.waveLabel').textContent = dailyMode ? 'Reto' : 'Oleada';
+  number('#waveNo', dailyMode ? 'diario' : game.n);
   if ($('#worldName').textContent !== MAPS[game.map].name) $('#worldName').textContent = MAPS[game.map].name;
   document.body.classList.toggle('endless', game.endless);
-  $('#wave small').textContent = game.endless ? ' / ∞' : ' / ' + game.goal;
+  const goalLabel = dailyMode ? '' : game.endless ? ' / ∞' : ' / ' + game.goal;
+  if ($('#wave small').textContent !== goalLabel) $('#wave small').textContent = goalLabel;
   $('#wave').title = game.endless
     ? 'Infinito · ' + game.incoming.title + ' · Ver enemigos'
     : 'Explorar la oleada';
   number('#pairs', game.active.size);
   $('#pairs').classList.toggle('active', game.active.size > 0);
-  $('#speed').textContent = speed + '×';
+  if ($('#speed').textContent !== speed + '×') $('#speed').textContent = speed + '×';
   const combat = game.phase === 'fight';
   document.body.classList.toggle('combat', combat);
-  const a = combat
-    ? game.frozen > 0
-      ? 'Hielo · ' + Math.ceil(game.frozen) + ' s'
-      : game.spell
-        ? 'Congelar'
-        : 'Hielo usado'
-    : 'Iniciar oleada';
+  const a = dailyMode
+    ? combat
+      ? 'Recolocar'
+      : 'Probar defensa'
+    : combat
+      ? game.frozen > 0
+        ? 'Hielo · ' + Math.ceil(game.frozen) + ' s'
+        : game.spell
+          ? 'Congelar'
+          : 'Hielo usado'
+      : 'Iniciar oleada';
   if (a !== lastAction) {
-    action.innerHTML = icon(combat ? 'frost' : 'play') + a;
-    action.classList.toggle('ice', combat);
-    action.title = combat
-      ? 'Detiene a los enemigos una vez por oleada (Espacio)'
-      : 'Iniciar oleada (Espacio)';
+    action.innerHTML = icon(combat ? (dailyMode ? 'reload' : 'frost') : 'play') + a;
+    action.classList.toggle('ice', combat && !dailyMode);
+    action.classList.toggle('rewind', combat && dailyMode);
+    action.title = dailyMode
+      ? combat
+        ? 'Reiniciar el intento con estas piezas'
+        : 'Probar tu formación'
+      : combat
+        ? 'Detiene a los enemigos una vez por oleada (Espacio)'
+        : 'Iniciar oleada (Espacio)';
     if (lastAction && !lastAction.startsWith('Hielo ·')) fx.phase(action);
     lastAction = a;
   }
-  action.disabled = combat && !game.spell;
+  action.disabled = combat && !game.spell && !dailyMode;
+  hand.inert = !!mode || (dailyMode && combat);
   if (combat)
     $('#progress span').style.width = 100 * (1 - (game.queue.length + game.units.length) / game.count) + '%';
   for (const [i, card] of cards.entries()) {
@@ -195,9 +277,38 @@ function refreshHud() {
   refreshPanel();
   fx.appear(mobileInfo, !build && !chosen, { duration: 135 });
   fx.appear(undo, game.phase === 'build' && game.snapshots.length > 0 && !chosen && !build);
+  if (game.phase !== 'build' || !game.towers.length) {
+    if (surveying) setSurvey(false);
+  }
+  fx.appear(survey, game.phase === 'build' && !!game.towers.length && !chosen && (!build || surveying));
   renderTray();
   wavePreview(combat);
   if (cardHover && !mode) preview();
+  if (cell && !build && !chosen) updatePerformance(hint, game.at(cell.x, cell.y));
+}
+function setSurvey(active) {
+  surveying = active && game.phase === 'build' && game.towers.length > 0;
+  survey.setAttribute('aria-pressed', String(surveying));
+  if (!surveying) {
+    survey.querySelector('span').textContent = 'Cobertura';
+    survey.setAttribute('aria-label', 'Ver la cobertura del camino');
+    stage.setSurvey(null);
+  }
+}
+function refreshSurvey() {
+  if (!surveying) return;
+  if (game.phase !== 'build' || game.towers.length === 0) {
+    setSurvey(false);
+    return;
+  }
+  const p = build && cell && game.free(cell.x, cell.y) ? { ...cell, type: build.type, id: build.id } : null;
+  const data = game.coverage(p);
+  stage.setSurvey(data);
+  survey.querySelector('span').textContent = data.covered + ' / ' + data.cells.length;
+  survey.setAttribute(
+    'aria-label',
+    'Cubres ' + data.covered + ' de ' + data.cells.length + ' casillas. Ocultar cobertura',
+  );
 }
 function renderTray() {
   const key = game.perks.join('-');
@@ -223,14 +334,23 @@ function refreshPanel() {
   if (panelKey !== hash) {
     const wasOpen = !!panelKey;
     panel.dataset.piece = chosen.type;
-    panel.innerHTML = inspector(game, chosen);
+    panel.innerHTML = '<div class="panel-scroll">' + inspector(game, chosen) + '</div>';
     if (wasOpen && panelKey.split(':')[0] !== String(chosen.id)) fx.phase(panel.querySelector('.pc-info'));
     panelKey = hash;
-    panel.classList.toggle('right', chosen.x < 4);
+    anchor(panel, stage.pieceBox(chosen), hand, $('.hud'));
   }
+  updatePerformance(panel, chosen);
+}
+function updatePerformance(node, piece) {
+  if (!piece || game.phase !== 'fight' || node.hidden) return;
+  const info = node.querySelector('.performance');
+  if (!info) return;
+  const label = performanceLine(game, piece);
+  if (info.textContent !== label) info.textContent = label;
 }
 function preview() {
   stage.preview(cell, build, chosen);
+  refreshSurvey();
   const actor = !build && !cardHover && cell && game.at(cell.x, cell.y);
   const type = build?.type || cardHover || actor?.type;
   canvas.style.cursor = cell
@@ -273,7 +393,7 @@ function preview() {
   hint.classList.toggle('field-tip', !!actor);
   hint.classList.toggle('targeting', !!probe);
   hint.innerHTML = actor
-    ? towerTip(actor)
+    ? towerTip(game, actor)
     : hintHTML(
         type,
         !!build,
@@ -284,6 +404,11 @@ function preview() {
         !!touchCell,
         build?.id ? build : game.stats({ type }),
       );
+  if (actor) anchor(hint, stage.pieceBox(actor), hand, $('.hud'));
+  else {
+    delete hint.dataset.side;
+    delete hint.dataset.pack;
+  }
   if (!build && !actor) {
     const r = cards[KEYS.indexOf(type)].getBoundingClientRect();
     hint.style.setProperty('--tip-x', r.x + r.width / 2 + 'px');
@@ -307,6 +432,8 @@ function reset() {
 }
 let returnToPause = false;
 function show(next) {
+  if (!game.challenge && next === 'maps' && daily.quest.day !== today()) daily = new DailyRecord(storage);
+  if (game.challenge && next === 'maps') next = 'brief';
   const prior = mode;
   if (!prior && next) {
     resumeFocus = document.activeElement;
@@ -319,14 +446,16 @@ function show(next) {
   mode = next;
   audio.setScene(game.map, game.phase, game.endless, mode);
   $('#game').classList.toggle('in-dialog', !!mode);
-  for (const el of [canvas, $('header'), $('footer'), hint, panel, tray, undo, mobileInfo]) el.inert = !!mode;
+  for (const el of [canvas, $('header'), $('footer'), hint, panel, tray, $('#planning'), mobileInfo])
+    el.inert = !!mode;
+  hand.inert = !!mode || !!(game.challenge && game.phase === 'fight');
   if (mode) {
     modal.classList.toggle('compact', ['pause', 'confirm'].includes(mode));
     shade.querySelector('.confetti')?.remove();
     if (mode === 'won' && !fx.reduced()) shade.insertAdjacentHTML('afterbegin', piecesOfConfetti());
     modal.dataset.screen = mode;
     shade.dataset.screen = mode;
-    modal.innerHTML = modalHTML(game, mode, journal, nextMap, audio);
+    modal.innerHTML = modalHTML(game, mode, journal, nextMap, audio, daily);
     modal.scrollTop = 0;
   }
   fx.reveal(shade, modal, prior, mode);
@@ -342,6 +471,10 @@ function close() {
     reset();
     return;
   }
+  if (mode === 'brief' && !game.challenge) {
+    show('maps');
+    return;
+  }
   if (mode === 'confirm') {
     show('maps');
     return;
@@ -350,16 +483,19 @@ function close() {
     show('pause');
     return;
   }
-  if (!game.mutable) {
+  if (!game.mutable && game.phase !== 'fight') {
     if (mode !== game.phase) show(game.phase);
     return;
   }
   show('');
 }
-function switchGame(next) {
+function switchGame(next, pace = 1) {
   if (!next) return;
+  setSurvey(false);
   game = next;
-  speed = 1;
+  bossNodes.clear();
+  bosses.replaceChildren();
+  speed = pace;
   stage.setup(game);
   layoutPreview();
   stage.draw(0);
@@ -367,7 +503,9 @@ function switchGame(next) {
   show('');
   reset();
   persist();
-  if (!game.mutable) show(game.phase);
+  if (!game.mutable && game.phase !== 'fight') show(game.phase);
+  else if (game.challenge) notice('Reto diario · ' + game.challenge.name);
+  else if (game.phase === 'fight') show('pause');
   else notice(game.endless ? '∞  ' + game.incoming.title + ' · Oleada ' + game.n : MAPS[game.map].name);
   processEvents();
 }
@@ -391,16 +529,21 @@ function select(type) {
 }
 function processEvents() {
   if (!game.events.length) return;
-  stage.sync();
   const events = game.events.splice(0);
+  if (events.some((ev) => ev.type === 'place' || ev.type === 'upgrade')) stage.sync();
   for (const ev of events) {
     const { type, t, e } = ev;
     stage.event(ev);
     audio.play(type, ev);
     if (type === 'place' && t.links.size)
       notice('¡Sinergia! ' + [...t.links].map((k) => PAIRS[k].name).join(' · '));
-    if (type === 'spawn' && FOES[e.type].boss)
-      notice(e.type === 'king' ? '¡El rey oscuro ha entrado en el tablero!' : '¡Se acerca la dama carmesí!');
+    if (type === 'spawn' && FOES[e.type].boss) {
+      clearTimeout(timer);
+      const announce = $('#announcer');
+      announce.innerHTML =
+        '<span class="boss-notice">' + FOES[e.type].name + ' ha entrado en el tablero.</span>';
+    }
+    if (type === 'leak' && game.challenge) game.lastEscape = e.type;
     if (type === 'leak' || type === 'freeze') {
       const flash = $('#flash');
       flash.className = '';
@@ -420,11 +563,16 @@ function processEvents() {
       show(type);
     }
   }
-  refreshHud();
+  if (events.every((ev) => ev.type === 'hit')) royalGuard();
+  else refreshHud();
 }
 function play() {
   if (mode) return;
   if (game.phase === 'fight') {
+    if (game.challenge) {
+      command('replay');
+      return;
+    }
     if (!game.freeze() && game.spell) notice('Espera a que llegue el primer enemigo.');
   } else {
     if (!game.towers.length) {
@@ -433,6 +581,7 @@ function play() {
       return;
     }
     reset();
+    if (game.challenge) daily.attempts++;
     persist();
     game.start();
   }
@@ -485,6 +634,53 @@ function pick(p, repeat = false) {
   }
 }
 function command(cmd) {
+  if (cmd === 'survey' && !mode && game.phase === 'build') {
+    if (!game.towers.length) {
+      notice('Coloca una pieza para ver la cobertura.');
+      return;
+    }
+    setSurvey(!surveying);
+    refreshSurvey();
+    refreshHud();
+    if (surveying) notice('Cada cifra indica cuántas piezas alcanzan esa casilla.');
+    else {
+      clearTimeout(timer);
+      $('#announcer').replaceChildren();
+    }
+    return;
+  }
+  if (cmd === 'brief') {
+    show('brief');
+    return;
+  }
+  if (cmd === 'trial' && !game.challenge) {
+    returnGame = { game, speed };
+    switchGame(daily.load(), 2);
+    return;
+  }
+  if (cmd === 'replay' && game.challenge) {
+    daily.save(game);
+    switchGame(daily.load(), speed);
+    return;
+  }
+  if (cmd === 'leaveDaily' && game.challenge) {
+    daily.save(game, false);
+    const previous = returnGame;
+    returnGame = null;
+    switchGame(previous?.game ?? journal.load(), previous?.speed ?? 1);
+    return;
+  }
+  if (cmd === 'clearBoard' && !mode && game.challenge && game.phase === 'build' && game.towers.length) {
+    game.remember();
+    game.gold = game.challenge.budget;
+    game.towers = [];
+    game.connect();
+    game.event('undo');
+    reset();
+    processEvents();
+    persist();
+    return;
+  }
   if (cmd === 'undo' && !mode && game.undo()) {
     reset();
     processEvents();
@@ -643,7 +839,16 @@ document.addEventListener('click', (ev) => {
     if (ev.target === shade) close();
     return;
   }
-  const { cmd, map, gift, resume, survival, fresh } = button.dataset;
+  const { cmd, map, gift, resume, survival, fresh, inspect } = button.dataset;
+  if (inspect && mode === 'wave' && game.phase === 'build') {
+    const t = game.towers.find((piece) => piece.id === Number(inspect));
+    if (t) {
+      show('');
+      reset();
+      pick({ x: t.x, y: t.y });
+    }
+    return;
+  }
   if (cmd) {
     command(cmd);
     return;
@@ -746,6 +951,7 @@ document.addEventListener('keydown', (ev) => {
     play();
     return;
   }
+  if (k === 'c') command('survey');
   if (k === 'z') command('undo');
   if (k === 's') show('pairs');
   if (k === 'm') show('maps');
@@ -774,6 +980,7 @@ document.addEventListener('keydown', (ev) => {
 window.addEventListener('resize', () => {
   stage.resize();
   layoutPreview();
+  if (chosen) anchor(panel, stage.pieceBox(chosen), hand, $('.hud'));
   wavePreview(game.phase === 'fight');
   hintKey = '';
   preview();
@@ -784,6 +991,9 @@ document.addEventListener('visibilitychange', () => {
     audio.hide();
     if (!mode && game.phase === 'fight') show('pause');
   } else if (audio.ctx) audio.open();
+});
+document.fonts.ready.then(() => {
+  if (chosen) anchor(panel, stage.pieceBox(chosen), hand, $('.hud'));
 });
 layoutPreview();
 refreshHud();
