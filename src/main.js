@@ -1,6 +1,7 @@
 import { Game, KEYS, TYPES, GIFTS, PAIRS, MAPS, WAVES, FOES, sees, links, inside, wave } from './game.js';
 import { DailyRecord, today } from './daily.js';
 import { Journal, storage } from './journal.js';
+import { Backups } from './backups.js';
 import { anchor } from './popover.js';
 import { Stage } from './scene.js';
 import { wordmark, sprite, illustration } from './iconography.js';
@@ -20,6 +21,7 @@ undo.className = 'quiet';
 undo.innerHTML = icon('reload') + '<span>Deshacer</span>';
 undo.setAttribute('aria-label', 'Deshacer el último cambio');
 const journal = new Journal();
+const backups = new Backups(journal);
 const audio = new AudioFX(!!storage.read('gambito.v1.muted'), storage.read('gambitTD.sound'));
 let game = journal.load();
 let daily = new DailyRecord(storage);
@@ -432,6 +434,7 @@ function reset() {
 }
 let returnToPause = false;
 function show(next) {
+  if (next !== 'backups') backups.clear();
   if (!game.challenge && next === 'maps' && daily.quest.day !== today()) daily = new DailyRecord(storage);
   if (game.challenge && next === 'maps') next = 'brief';
   const prior = mode;
@@ -450,12 +453,13 @@ function show(next) {
     el.inert = !!mode;
   hand.inert = !!mode || !!(game.challenge && game.phase === 'fight');
   if (mode) {
-    modal.classList.toggle('compact', ['pause', 'confirm'].includes(mode));
+    modal.classList.toggle('compact', ['pause', 'confirm', 'confirmEndless'].includes(mode));
     shade.querySelector('.confetti')?.remove();
     if (mode === 'won' && !fx.reduced()) shade.insertAdjacentHTML('afterbegin', piecesOfConfetti());
     modal.dataset.screen = mode;
     shade.dataset.screen = mode;
-    modal.innerHTML = modalHTML(game, mode, journal, nextMap, audio, daily);
+    modal.innerHTML = modalHTML(game, mode, journal, nextMap, audio, daily, backups);
+    if (mode === 'backups') backups.bind(modal, () => show('backups'));
     modal.scrollTop = 0;
   }
   fx.reveal(shade, modal, prior, mode);
@@ -469,6 +473,11 @@ function show(next) {
 function close() {
   if (!mode) {
     reset();
+    return;
+  }
+  if (mode === 'backups') {
+    if (backups.preview) command('backups');
+    else show('pause');
     return;
   }
   if (mode === 'brief' && !game.challenge) {
@@ -634,6 +643,19 @@ function pick(p, repeat = false) {
   }
 }
 function command(cmd) {
+  if (cmd === 'backups' && !game.challenge && ['pause', 'backups'].includes(mode)) {
+    backups.clear();
+    show('backups');
+    return;
+  }
+  if (mode === 'backups' && cmd !== 'close') {
+    const restored = backups.act(cmd);
+    if (restored) {
+      switchGame(restored);
+      if (game.mutable) notice('Partida recuperada · ' + MAPS[game.map].name);
+    }
+    return;
+  }
   if (cmd === 'survey' && !mode && game.phase === 'build') {
     if (!game.towers.length) {
       notice('Coloca una pieza para ver la cobertura.');
@@ -693,7 +715,11 @@ function command(cmd) {
     persist();
     return;
   }
-  if (cmd === 'endless' && game.enterEndless()) {
+  if (cmd === 'endless' && game.phase === 'won' && journal.worlds[game.map].endless) {
+    show('confirmEndless');
+    return;
+  }
+  if ((cmd === 'endless' || (cmd === 'newEndless' && mode === 'confirmEndless')) && game.enterEndless()) {
     stage.lightWorld();
     show('');
     reset();
@@ -932,7 +958,9 @@ document.addEventListener('keydown', (ev) => {
       return;
     }
     if (ev.key === 'Tab') {
-      const list = [...modal.querySelectorAll('button:not(:disabled),input:not(:disabled),summary')];
+      const list = [
+        ...modal.querySelectorAll('button:not(:disabled),input:not(:disabled):not([hidden]),summary'),
+      ];
       const first = list[0],
         last = list.at(-1),
         active = document.activeElement;

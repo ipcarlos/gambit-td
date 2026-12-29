@@ -227,6 +227,26 @@
 #panel .up:disabled .cost {
   color: #ffa995;
 }
+#panel .toolbar .level-cap {
+  color: #73430e;
+  background: linear-gradient(180deg, #fbd875, #fff4b4);
+  border: 2px solid #d49530;
+  box-shadow:
+    inset 0 3px #d695305e,
+    0 2px #fff9dd;
+  text-shadow: 0 1px #fffcd9;
+  -webkit-text-stroke: 0;
+  filter: none;
+  gap: 5px;
+}
+#panel .toolbar .level-cap svg {
+  color: #faaa15;
+  filter: drop-shadow(0 1px #81400a);
+}
+.level-preview.at-cap {
+  background: #ffe5a0;
+  color: #624420;
+}
 #hint.targeting {
   width: max-content;
   max-width: min(242px, 92vw);
@@ -973,6 +993,25 @@
 #panel[data-pack='small'] .toolbar button {
   min-height: 33px;
   padding: 4px 2px;
+}
+@media (max-width: 360px), (max-height: 350px) {
+  #panel[data-pack='small'] .pc-head {
+    min-height: 34px;
+    padding-block: 4px;
+  }
+  #panel[data-pack='small'] .pc-head .close {
+    top: 2px;
+  }
+  #panel[data-pack='small'] .pc-info {
+    padding: 3px 6px 2px;
+  }
+  #panel[data-pack='small'] .level-preview {
+    margin-bottom: 4px;
+    padding-block: 1px;
+  }
+  #panel[data-pack='small'] .toolbar {
+    margin-bottom: 5px;
+  }
 }
 #panel[data-side] .close {
   top: 4px;

@@ -40,6 +40,7 @@ export class Journal {
     this.store = store;
     this.persistent = true;
     const raw = store.read(key);
+    this.beforeImport = raw?.beforeImport ?? null;
     // Normalize old single checkpoints and multi-world saves through the same
     // path. In particular a crowned checkpoint is also a replayable victory.
     const legacy = raw ? null : store.read('gambito.v1.checkpoint');
@@ -83,8 +84,23 @@ export class Journal {
     if (g.endless && info.campaign?.crowned) info.campaign = null;
     this.flush();
   }
+  snapshot() {
+    return { map: this.map, slot: this.slot, worlds: this.worlds };
+  }
   flush() {
-    this.persistent = this.store.write(key, { map: this.map, slot: this.slot, worlds: this.worlds });
+    this.persistent = this.store.write(key, { ...this.snapshot(), beforeImport: this.beforeImport });
+  }
+  replace(next) {
+    // Both states go in a single localStorage write. A full disk must never
+    // leave the three worlds half imported, or remove the last good save.
+    const previous = this.snapshot();
+    if (!this.store.write(key, { ...next, beforeImport: previous })) return false;
+    this.beforeImport = previous;
+    this.map = next.map;
+    this.slot = next.slot;
+    this.worlds = next.worlds;
+    this.persistent = true;
+    return true;
   }
   load(map = this.map, slot = this.slot) {
     const world = this.worlds[map];

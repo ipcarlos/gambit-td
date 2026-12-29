@@ -1,3 +1,4 @@
+import { fitCamera } from './camera.js';
 import * as T from 'three';
 import { Spells } from './effects.js';
 import { Pieces } from './instances.js';
@@ -25,7 +26,13 @@ import { TYPES, inside, sees, links, key } from './game.js';
 
 const v3 = (x, y, z) => new T.Vector3(x, y, z);
 const at = (t, h = 0) => v3(t.x - 3.5, h, t.y - 3.5);
+const pieceScale = (level) => 1.055 + (level - 1) * 0.067;
 const plane = new T.Plane(v3(0, 1, 0), 0);
+// The front rank can hide the foot of the one behind it. Give the centre
+// of each sculpted piece a stable target before testing individual crowns.
+const middle = new T.Plane(v3(0, 1, 0), -0.46);
+const target = new T.Vector3();
+const cursor = new T.Vector2();
 const up = v3(0, 1, 0);
 const rand = Math.random;
 const glowTex = radial([
@@ -289,10 +296,10 @@ export class Stage {
     this.sync();
   }
   resize() {
-    const rect = this.canvas.getBoundingClientRect(),
-      frame = this.frame.getBoundingClientRect();
-    const w = rect.width,
-      h = rect.height;
+    const frame = this.frame.getBoundingClientRect();
+    // The arrival animation scales the canvas, never the projection.
+    const w = this.canvas.clientWidth,
+      h = this.canvas.clientHeight;
     if (!w || !h) return;
     this.w = w;
     this.h = h;
@@ -302,28 +309,10 @@ export class Stage {
     this.fxCanvas.width = w * dpr;
     this.fxCanvas.height = h * dpr;
     this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    const cam = this.camera,
-      ratio = w / h;
-    const angle = (clamp(44 + (1.6 - ratio) * 18, 39, 61) * PI) / 180,
-      distance = ratio < 1 ? 26 : 21;
+    const ratio = w / h;
+    const distance = fitCamera(this.camera, w, h, frame);
     this.scene.fog.near = distance + 3.7;
     this.scene.fog.far = distance + 13.8;
-    cam.aspect = ratio;
-    cam.position.set(0, distance * Math.sin(angle), distance * Math.cos(angle));
-    cam.lookAt(0, 0, 0);
-    cam.fov = 35;
-    cam.updateProjectionMatrix();
-    cam.updateMatrixWorld(true);
-    const a = v3(0, 0.1, -4.38).project(cam).y,
-      b = v3(0, -0.52, 4.41).project(cam).y;
-    const bound = ratio < 1 ? 5.03 : 5.69;
-    const width = v3(bound, 1.2, 2.79).project(cam).x;
-    const factor = Math.min(((frame.height / h) * 2) / (a - b), 1 / width);
-    cam.fov = (2 * Math.atan(Math.tan((35 * PI) / 360) / factor) * 180) / PI;
-    cam.updateProjectionMatrix();
-    cam.projectionMatrix.elements[9] = (a + b) * factor * 0.5 + (frame.top + frame.bottom) / h - 1;
-    cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert();
-    cam.updateMatrixWorld(true);
     const corner = this.screen(v3(0, -0.04, 4.32));
     document.body.style.setProperty(
       '--boardWidth',
@@ -358,10 +347,10 @@ export class Stage {
     const p = world.clone().project(this.camera);
     return { x: (1 + p.x) * 0.5 * this.w, y: (1 - p.y) * 0.5 * this.h };
   }
-  // Project a stable silhouette. Recoil, hovering and the drop animation
-  // must not move action buttons away from the mouse while the player aims.
+  // Reserve the level-three silhouette from the first click. Promotion,
+  // recoil and hovering must not move action buttons out from under a finger.
   pieceBox(t) {
-    const level = 1.055 + (t.level - 1) * 0.067;
+    const level = pieceScale(3);
     const height = { rook: 0.94, bishop: 1.24, knight: 1.2, queen: 1.25 }[t.type] * level;
     const bottom = at(t, 0);
     const cx = this.screen(bottom).x;
@@ -373,11 +362,24 @@ export class Stage {
     return { cx, cy: (top + foot) / 2, left, right, top, bottom: foot };
   }
   cellAt(x, y, checkPieces = true) {
-    this.ray.setFromCamera(new T.Vector2((x / this.w) * 2 - 1, 1 - (y / this.h) * 2), this.camera);
+    const rect = this.canvas.getBoundingClientRect();
+    if (!rect.width || !rect.height) return null;
+    cursor.set((2 * (x - rect.left)) / rect.width - 1, 1 - (2 * (y - rect.top)) / rect.height);
+    this.ray.setFromCamera(cursor, this.camera);
     if (checkPieces) {
+      const centre = this.ray.ray.intersectPlane(middle, target);
+      if (centre) {
+        const col = Math.floor(centre.x + 4),
+          row = Math.floor(centre.z + 4);
+        const dx = centre.x + 3.5 - col,
+          dz = centre.z + 3.5 - row;
+        if (dx * dx + dz * dz < 0.4 ** 2 && this.game.at(col, row)) return { x: col, y: row };
+      }
       let nearest = null,
         distance = Infinity;
       for (const { body, t } of this.towers.values()) {
+        // Avoid intersecting thousands of triangles on unrelated files.
+        if (centre && (Math.abs(centre.x + 3.5 - t.x) > 1.28 || Math.abs(centre.z + 3.5 - t.y) > 4)) continue;
         const hit = this.ray.intersectObject(body, true)[0];
         if (hit && hit.distance < distance) {
           nearest = { x: t.x, y: t.y };
@@ -386,7 +388,7 @@ export class Stage {
       }
       if (nearest) return nearest;
     }
-    const p = this.ray.ray.intersectPlane(plane, new T.Vector3());
+    const p = this.ray.ray.intersectPlane(plane, target);
     if (!p) return null;
     const u = Math.floor(p.x + 4),
       v = Math.floor(p.z + 4);
@@ -403,11 +405,19 @@ export class Stage {
       if (!this.towers.has(t.id)) {
         const root = group(this.map),
           body = piece(root, t.type, false, this.software);
-        this.towers.set(t.id, { root, body, t, tint: new T.Color(TYPES[t.type].color), shot: 0, drop: 0 });
+        this.towers.set(t.id, {
+          root,
+          body,
+          t,
+          tint: new T.Color(TYPES[t.type].color),
+          shot: 0,
+          drop: 0,
+          lift: 0,
+        });
       }
       const node = this.towers.get(t.id);
       node.root.position.copy(at(t));
-      node.root.scale.setScalar(1.055 + (t.level - 1) * 0.067);
+      node.root.scale.setScalar(pieceScale(t.level));
     }
     const bondKey = game.towers.map((t) => t.id + '@' + key(t.x, t.y)).join();
     if (this.bondKey !== bondKey) {
@@ -492,13 +502,23 @@ export class Stage {
     for (const obj of [...this.hint.children]) dispose(obj, true);
     this.previewKey = '';
     this.ghost = null;
+    this.focused = null;
   }
   preview(pos, build, selected) {
     const game = this.game,
       valid = pos && game.free(pos.x, pos.y);
     const hover = pos && game.at(pos.x, pos.y);
     const t = build ? (valid ? { ...pos, id: build.id, type: build.type } : null) : selected || hover;
-    const hash = JSON.stringify([pos?.x, pos?.y, t?.id, t?.type, t?.x, t?.y, !!build, game.towers.length]);
+    const hash = JSON.stringify([
+      t ? null : pos?.x,
+      t ? null : pos?.y,
+      t?.id,
+      t?.type,
+      t?.x,
+      t?.y,
+      !!build,
+      game.towers.length,
+    ]);
     if (this.previewKey === hash) return;
     this.clearPreview();
     this.previewKey = hash;
@@ -508,6 +528,7 @@ export class Stage {
     };
     if (pos && !t) mark(pos.x, pos.y, valid ? 0xfff5ab : 0xff4343, build ? 0.78 : 0.32);
     if (!t) return;
+    if (!build) this.focused = t;
     const color = TYPES[t.type].color;
     for (let x = 0; x < 8; x++)
       for (let y = 0; y < 8; y++) {
@@ -671,7 +692,9 @@ export class Stage {
       node.drop = Math.max(0, node.drop - dt);
       const swing = Math.sin(PI * k),
         idle = Math.sin(m * 2.7 + t.id * 3);
-      body.position.y = 0.038 + 0.026 * idle + 0.76 * d * d + 0.11 * swing;
+      const aim = this.focused === t ? 1 : 0;
+      node.lift += (aim - node.lift) * (this.motion < 1 ? 1 : 1 - Math.exp(-dt * 18));
+      body.position.y = 0.038 + 0.026 * idle + 0.76 * d * d + 0.11 * swing + 0.09 * node.lift;
       body.rotation.y = 0.08 * Math.sin(m * 1.83 + t.id) + (t.type === 'knight' ? 0.17 : 0);
       body.rotation.z = 0.064 * swing * idle;
       body.scale.y = 1 + 0.009 * idle - 0.065 * swing;
@@ -733,6 +756,7 @@ export class Stage {
       tm = this.time * this.motion,
       game = this.game;
     c.clearRect(0, 0, w, h);
+    if (this.focused) this.highlightSelection(c);
     const text = (message, x, y, color, size = 15) => {
       c.font = '400 ' + size + 'px Contador, Cartel, sans-serif';
       c.textAlign = 'center';
@@ -815,6 +839,34 @@ export class Stage {
     c.globalAlpha = 1;
     this.forest(c, w, h, tm);
     this.drawSurvey(dt, c);
+  }
+  highlightSelection(c) {
+    // The other end of the card's pointer. Four inlaid corners stay legible
+    // above neighbouring crowns even on a completely occupied board.
+    const t = this.focused;
+    const r = 0.438 + (this.motion === 1 ? 0.023 * Math.cos(this.time * 4.8) : 0);
+    const tile = this.screen(at(t).add(v3(0.5, 0, 0))).x - this.screen(at(t)).x;
+    const line = clamp(tile * 0.092, 1.6, 3.9);
+    c.save();
+    c.lineJoin = c.lineCap = 'round';
+    c.beginPath();
+    for (const x of [-1, 1])
+      for (const z of [-1, 1]) {
+        const project = (u, v) => this.screen(at(t, 0.073).add(v3(x * u, 0, z * v)));
+        const a = project(r - 0.142, r),
+          p = project(r, r),
+          b = project(r, r - 0.19);
+        c.moveTo(a.x, a.y);
+        c.lineTo(p.x, p.y);
+        c.lineTo(b.x, b.y);
+      }
+    c.lineWidth = line * 1.9;
+    c.strokeStyle = '#6f3514';
+    c.stroke();
+    c.lineWidth = line;
+    c.strokeStyle = '#fff08a';
+    c.stroke();
+    c.restore();
   }
   forest(c, w, h, tm) {
     // Motes drift across the scene, with smaller, dimmer spots over the board.

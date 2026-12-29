@@ -49,13 +49,13 @@
   --under: #bc302d;
   --highlight: #ffda50;
 }
-:is(.world, .trial-hero)[data-world='0'] .world-board {
+:is(.world, .trial-hero, .slot-art)[data-world='0'] .world-board {
   background-image: url('assets/world-0.webp');
 }
-:is(.world, .trial-hero)[data-world='1'] .world-board {
+:is(.world, .trial-hero, .slot-art)[data-world='1'] .world-board {
   background-image: url('assets/world-1.webp');
 }
-:is(.world, .trial-hero)[data-world='2'] .world-board {
+:is(.world, .trial-hero, .slot-art)[data-world='2'] .world-board {
   background-image: url('assets/world-2.webp');
 }
 .world {

@@ -131,7 +131,7 @@ export function reveal(overlay, dialog, prior, next) {
   }
   deal(
     dialog.querySelectorAll(
-      '.world,.choice,.prize,.medals i,.end-stats span,.guide-row,.c-row,.victory-actions,.atlas-tile',
+      '.world,.choice,.prize,.medals i,.end-stats span,.guide-row,.c-row,.victory-actions,.atlas-tile,.slot-row',
     ),
     next === 'gift' ? 90 : 42,
     55,

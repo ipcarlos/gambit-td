@@ -7,6 +7,8 @@ import { medals } from './journal.js';
 import { paintings, illustration } from './iconography.js';
 export const $ = (s) => document.querySelector(s);
 const paths = {
+  download: '<path d="M12 2v13m-5-5 5 5 5-5M4 15v5h16v-5"/>',
+  upload: '<path d="M12 16V3m-5 5 5-5 5 5M4 15v5h16v-5"/>',
   lock: '<rect x="4" y="10" width="16" height="12" rx="3"/><path d="M7 10V7a5 5 0 0 1 10 0v3M12 15v2"/>',
   infinity:
     '<path d="M12 12c-2.7-4.4-4.2-5.8-6.3-5.8-5.7 0-5.7 11.6 0 11.6 4.3 0 8.3-11.6 12.6-11.6 5.7 0 5.7 11.6 0 11.6-2.1 0-3.6-1.4-6.3-5.8Z"/>',
@@ -144,6 +146,10 @@ export function towerTip(g, t) {
   );
 }
 export function inspector(g, t) {
+  const maxLevel = t.level === 3;
+  const covered = maxLevel ? g.path.filter((p) => sees(t, p.x, p.y)).length : 0;
+  // Keep the upgrade slot occupied even when a piece is fully promoted. An
+  // extra tap must never sell it or pass through to the wave button below.
   return (
     pieceHead(t.type, label(t.x, t.y) + ' · Nivel ' + t.level, true) +
     pieceInfo(t.type, t.damage, t.delay) +
@@ -151,13 +157,13 @@ export function inspector(g, t) {
     ([...t.links].length
       ? `<div class="pc-links">${[...t.links].map((k) => linkLine(k, true)).join('')}</div>`
       : '') +
-    (t.level < 3
+    (!maxLevel
       ? `<div class="level-preview">Nivel ${t.level + 1} · <strong>${g.stats({ ...t, level: t.level + 1 }).damage} de daño</strong></div>`
-      : '') +
-    `<div class="toolbar"><button data-cmd="priority" title="Cambiar prioridad">${icon('target')}${g.priority(t)}</button>
+      : `<div class="level-preview at-cap">Alcance · <strong>${covered} ${covered === 1 ? 'casilla' : 'casillas'} del camino</strong></div>`) +
+    `<div class="toolbar"><button data-cmd="priority" title="Cambiar prioridad" aria-label="Cambiar prioridad. Actual, ${g.priority(t)}">${icon('target')}${g.priority(t)}</button>
    ${g.phase === 'build' ? `<button data-cmd="move">${icon('move')}Mover</button>` : ''}
    <button data-cmd="sell">Vender ${price(g.refund(t))}</button>
-   ${t.level < 3 ? `<button class="up" data-cmd="upgrade" ${g.cost(t) > g.gold ? 'disabled' : ''}>${icon('upgrade')} Mejorar ${price(g.cost(t))}</button>` : ''}</div>`
+   ${maxLevel ? `<button class="level-cap" disabled aria-label="Nivel máximo alcanzado">${icon('crown')} Máximo</button>` : `<button class="up" data-cmd="upgrade" ${g.cost(t) > g.gold ? 'disabled' : ''}>${icon('upgrade')} Mejorar ${price(g.cost(t))}</button>`}</div>`
   );
 }
 
@@ -183,7 +189,12 @@ function mixer(audio) {
     .join('')}</div>
  </div>`;
 }
-export function modalHTML(g, mode, journal, nextMap, audio, daily) {
+function confirmDefense(map, title, description, buttons) {
+  return `${close}<div class="trial-hero" data-world="${map}"><div class="world-board"></div>
+     <div class="spot-title"><h2 id="modal-heading">${title}</h2><span>${MAPS[map].name}</span></div>
+     </div><div class="confirm-defense"><p>${description}</p>${buttons}</div>`;
+}
+export function modalHTML(g, mode, journal, nextMap, audio, daily, backups) {
   const record = journal.worlds[g.map];
   if (mode === 'brief') return challengeBrief(g, daily, { icon, relicIcon, portrait, close });
   if (g.challenge && ['won', 'lost'].includes(mode))
@@ -191,6 +202,16 @@ export function modalHTML(g, mode, journal, nextMap, audio, daily) {
   if (isBook(mode))
     return handbook(g, mode, record, { icon, diagram, portrait, relicIcon, price, close, statBar });
   switch (mode) {
+    case 'backups':
+      return backups.menu(g, { icon, close, relicIcon });
+    case 'confirmEndless':
+      return confirmDefense(
+        g.map,
+        'Modo infinito',
+        `Tienes una defensa en la oleada <b>${record.endless.n}</b>. Si la sustituyes por la que acaba de ganar, conservarás el récord.`,
+        `<button class="primary" data-survival="${g.map}">${icon('infinity')} Retomar oleada ${record.endless.n}</button>
+        <button class="quiet" data-cmd="newEndless">Nueva defensa · Oleada ${g.goal + 1}</button>`,
+      );
     case 'pause':
       return (
         close +
@@ -203,15 +224,17 @@ export function modalHTML(g, mode, journal, nextMap, audio, daily) {
         `<div class="pause-score"><span><strong>${g.kills}</strong> bajas</span><span><strong>${g.escaped}</strong> fugas</span>${g.endless ? `<span>${icon('infinity')} Récord ${record.best}</span>` : ''}</div>
         ${mixer(audio)}
         <button class="primary" data-cmd="close">${icon('play')} Continuar</button>
-        <div class="menu-line"><button class="quiet" data-cmd="guide">${icon('book')} Guía</button><button class="quiet" data-cmd="${g.challenge ? 'leaveDaily' : 'maps'}">${icon('world')} ${g.challenge ? 'Salir del reto' : 'Mundos'}</button></div>
+        <div class="menu-line"><button class="quiet" data-cmd="guide">${icon('book')} Guía</button><button class="quiet" data-cmd="${g.challenge ? 'leaveDaily' : 'maps'}">${icon('world')} ${g.challenge ? 'Salir del reto' : 'Mundos'}</button>${g.challenge ? '' : `<button class="quiet" data-cmd="backups">${relicIcon('coin')} Copias</button>`}</div>
         <p class="save-hint">${g.challenge ? 'El reto y tu campaña se guardan por separado.' : journal.persistent ? 'El progreso se guarda al preparar cada oleada en este navegador.' : 'El guardado local está bloqueado. La partida durará hasta cerrar esta pestaña.'}</p>`
       );
     case 'maps':
       return worlds(g, journal, daily);
     case 'confirm':
-      return (
-        heading('Nueva campaña', MAPS[nextMap].name) +
-        '<p>Se reemplazará la campaña guardada en este mundo. Conservarás tus victorias, récords y partidas infinitas.</p><div class="menu-line"><button class="quiet" data-cmd="maps">Volver</button><button class="quiet" data-cmd="restart">Empezar de cero</button></div>'
+      return confirmDefense(
+        nextMap,
+        'Nueva campaña',
+        `Perderás la defensa de la oleada <b>${journal.worlds[nextMap].campaign.n}</b> en este mundo. Conservarás tus victorias, récords y partidas infinitas.`,
+        '<button class="primary" data-cmd="maps">Volver a Mundos</button><button class="quiet" data-cmd="restart">Empezar de cero</button>',
       );
     case 'gift':
       return giftHTML(g);

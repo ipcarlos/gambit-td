@@ -82,10 +82,18 @@ export function anchor(el, box, hand, header) {
     side = sideFor(box, space, { w, h: el.offsetHeight });
   }
   if (el.offsetHeight > room()) {
+    // Take back the decorative margins before overlapping either the
+    // treasury or the hand. This matters on a 320px-high phone.
+    space.top -= 5;
+    space.bottom += 7;
+    space.gap = Math.min(12, space.gap);
+    side = sideFor(box, space, { w, h: el.offsetHeight });
+  }
+  if (el.offsetHeight > room()) {
     // On very small screens it's preferable to overlap the hand briefly than
     // cover the inspected chessman. Closing always restores the same view.
     space.bottom = height - margin - 5;
-    if (height < 400) space.top = margin;
+    if (height < 400 && space.bottom - space.top < el.offsetHeight) space.top = margin;
     side = sideFor(box, space, { w, h: el.offsetHeight });
   }
   if (el.offsetHeight > room())

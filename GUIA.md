@@ -18,7 +18,9 @@ Abre [Gambit TD](https://carlosizquierdo.es/gambit-td/) o su [espejo en GitHub P
 
 Pulsa la diana o la tecla **C** durante la preparación. Cada cifra cuenta las piezas que pueden disparar a esa casilla. Las casillas sin cobertura se marcan en rojo. Mientras buscas una posición para una pieza, las cifras se actualizan antes de que confirmes el movimiento.
 
-Al tocar una pieza, la ficha de acciones se abre junto a ella. Indica el daño y la cadencia con tus bonificaciones. Abre **Oleada** y despliega **Daño por pieza** para revisar el último asalto. La clasificación distingue bajas e impactos y cuenta solo los puntos de vida que quitó cada golpe. Entre oleadas puedes pulsar una fila para localizar esa pieza.
+Al tocar una pieza, la ficha de acciones se abre junto a ella. La punta de la ficha y las esquinas doradas indican qué casilla has elegido. Si dos piezas se solapan, apunta al centro de la que quieres mejorar. La ficha muestra el daño y la cadencia con tus bonificaciones.
+
+Abre **Oleada** y despliega **Daño por pieza** para revisar el último asalto. La clasificación distingue bajas e impactos y cuenta solo los puntos de vida que quitó cada golpe. Entre oleadas puedes pulsar una fila para localizar esa pieza.
 
 ## Reto diario
 
@@ -32,7 +34,7 @@ Elige una de tres reliquias al superar las oleadas 3, 7, 11, 15, 19, 23 y 27. Ti
 
 Una victoria vale una corona. Con 10 vidas o más recibes dos. Para obtener las tres evita que escape ningún rival, incluso si un escudo absorbe el daño.
 
-**Seguir en infinito** conserva todas las piezas y reliquias, repone las 20 vidas y añade 85 de oro. Desde la oleada 31 se alternan formaciones cada vez más fuertes. El récord cuenta oleadas completas. Si caes, puedes repetir el infinito desde el inicio con la formación ganadora más reciente.
+**Seguir en infinito** conserva todas las piezas y reliquias, repone las 20 vidas y añade 85 de oro. Desde la oleada 31 se alternan formaciones cada vez más fuertes. El récord cuenta oleadas completas. Si caes, puedes repetir el infinito desde el inicio con la formación ganadora más reciente. Al volver a ganar una campaña puedes retomar tu infinito anterior o comenzar otro con la nueva defensa.
 
 Las campañas antiguas en curso conservan sus 15 oleadas. Si quieres jugar las 30, elige **Reiniciar campaña** en Mundos. La nueva partida reemplaza el progreso de esa campaña y mantiene las victorias, los récords y las partidas infinitas.
 
@@ -80,6 +82,14 @@ En Pausa puedes ajustar música, efectos y ambiente por separado. El altavoz sil
 
 La defensa se guarda localmente al prepararla. Recargar durante un combate vuelve al inicio de esa oleada. Si el navegador bloquea el almacenamiento local, puedes seguir jugando y la partida solo dura hasta cerrar la pestaña. El archivo local, GitHub Pages y el sitio principal guardan progresos por separado.
 
+### Llevar la partida a otro dispositivo
+
+1. Abre **Pausa → Copias → Descargar**. El archivo JSON guarda las campañas, las victorias, los infinitos, las coronas y los récords de los tres mundos. Durante el combate recoge la posición al inicio de la oleada.
+2. En el otro navegador, abre el juego entre oleadas y pulsa **Pausa → Copias → Abrir archivo**. Elige el JSON, revisa qué partidas quieres sustituir y desmarca los mundos que quieras dejar intactos.
+3. Pulsa **Cargar**. Se conservan las mejores marcas y las partidas de modos que falten en la copia. Puedes recuperar la última defensa anterior a la importación con **Ver copia anterior**.
+
+El traslado es manual. El juego lee el archivo en tu dispositivo. Los ajustes de sonido y el reto diario se guardan aparte.
+
 ## Desarrollo
 
 Se necesita Node.js reciente con npm para recompilar. Desde esta carpeta, ejecuta `npm ci` y después `npm run dev` para servir el juego en el puerto 5187. Al modificar el código o los recursos se reconstruye el HTML. Recarga el navegador para ver los cambios.
@@ -89,6 +99,7 @@ Se necesita Node.js reciente con npm para recompilar. Desde esta carpeta, ejecut
 - `npm test` comprueba el motor con una simulación a 60 pasos por segundo. Incluye una partida ganadora reproducible y otra que acaba en derrota.
 - `node tests/browser.mjs` prueba el archivo compilado en Chromium con Playwright. Admite `--mobile` para la interacción táctil, `--webkit` para WebKit y `--final` para arrancar justo antes del último asalto. Requiere los navegadores correspondientes de Playwright.
 - `node tests/daily-browser.mjs` prueba el reto de una fecha fija y comprueba el regreso a la campaña. `node tests/popover-browser.mjs` comprueba la colocación de la ficha en las 43 casillas libres del bosque con ocho tamaños de pantalla.
+- `node tests/selection-browser.mjs` comprueba los clics sobre piezas que se solapan en los tres mapas. `node tests/backups-browser.mjs` descarga una partida y prueba su recuperación en un segundo navegador aislado. Ambos admiten `--webkit`.
 - [src/game.js](src/game.js) concentra el equilibrio, las rutas, los enemigos, los ataques y la economía.
 - [src/models.js](src/models.js), [src/board.js](src/board.js) y [src/scene.js](src/scene.js) contienen los modelos y las animaciones. En WebGL por software se conserva una capa prerenderizada del tablero.
 - [src/main.js](src/main.js), [src/ui.js](src/ui.js) y [src/ui.css](src/ui.css) gestionan los controles y la interfaz.
