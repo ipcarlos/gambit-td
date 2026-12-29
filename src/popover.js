@@ -35,7 +35,7 @@ export function coordinates(box, space, { w, h }, side) {
   const left = Math.round(limit(x, margin, width - margin - w));
   const upper = Math.round(limit(y, top, bottom - h));
   const pinX = horizontal ? (side === 'left' ? w : 0) : limit(box.cx - left, 24, w - 24);
-  const pinY = horizontal ? limit(box.cy - upper, 25, h - 24) : side === 'above' ? h : 0;
+  const pinY = horizontal ? limit(box.cy - upper, 22, h - 22) : side === 'above' ? h : 0;
   return { left, top: upper, pinX: Math.round(pinX), pinY: Math.round(pinY) };
 }
 
@@ -100,5 +100,13 @@ export function anchor(el, box, hand, header) {
     el.style.setProperty('--popup-cap', Math.floor(Math.max(72, room() - 13)) + 'px');
   const xy = coordinates(box, space, { w: el.offsetWidth, h: el.offsetHeight }, side);
   el.dataset.side = side;
+  // When the card is clamped by the HUD, leave its buttons in place and
+  // incline the 15px triangular pointer towards the actual miniature.
+  const horizontal = side === 'left' || side === 'right';
+  const delta = horizontal ? box.cy - xy.top - xy.pinY : box.cx - xy.left - xy.pinX;
+  const sign = side === 'left' || side === 'below' ? 1 : -1;
+  const angle = Math.abs(delta) > 0.5 ? Math.atan((sign * delta) / 15) : 0;
+  el.style.setProperty('--pin-angle', angle + 'rad');
+  el.classList.toggle('pin-head', horizontal && xy.pinY <= 34);
   for (const [key, value] of Object.entries(xy)) el.style.setProperty('--float-' + key, value + 'px');
 }

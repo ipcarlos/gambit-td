@@ -936,7 +936,7 @@
   height: 30px;
   background: #34203a;
   clip-path: polygon(0 50%, 52% 0, 52% 100%);
-  transform: translate(-50%, -50%) rotate(var(--pin-turn, 0deg));
+  transform: translate(-50%, -50%) rotate(var(--pin-turn, 0deg)) skewY(var(--pin-angle, 0rad));
 }
 #game :is(#panel, #hint)[data-side]::after {
   clip-path: polygon(12% 50%, 62% 7%, 62% 93%);
@@ -944,6 +944,9 @@
 }
 [data-side='left'] {
   --pin-turn: 180deg;
+}
+[data-side].pin-head {
+  --pointer-ink: var(--paint);
 }
 [data-side='below'] {
   --pin-turn: 90deg;
