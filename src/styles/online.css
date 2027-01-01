@@ -1,0 +1,687 @@
+#online {
+  --a: #87ffe1;
+  --b: #06bd94;
+  --c: #007871;
+  --d: #04566d;
+  width: auto;
+  padding: 0 12px;
+  border-radius: 15px;
+  font-size: calc(var(--round) * 0.39);
+}
+:is(#arena, .net-ghost),
+#netNote {
+  position: fixed;
+  z-index: 42;
+}
+:is(#arena, .net-ghost) {
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 12px;
+  background: #1a1038a3;
+  backdrop-filter: blur(4px);
+  color: var(--ink);
+  text-align: center;
+  animation: netFade 0.18s ease-out;
+}
+@keyframes netFade {
+  from {
+    opacity: 0;
+  }
+}
+:is(#arena, .net-ghost) section {
+  width: min(650px, 100%);
+  max-height: calc(100dvh - 28px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  border: 4px solid #281930;
+  background: linear-gradient(#fff9e6, #ffebc1);
+  box-shadow:
+    inset 0 0 0 4px #fffbee,
+    inset 0 -11px #e1b382,
+    0 6px #482947,
+    0 9px #251935,
+    0 26px 26px #0f10324d;
+  border-radius: 30px;
+  scrollbar-width: thin;
+}
+.net-heading {
+  position: relative;
+  background: linear-gradient(#68d9ff, #1f8fee 56%, #1575de 57%, #218efa);
+  border-bottom: 4px solid #263263;
+  padding: 14px 54px;
+  box-shadow:
+    inset 0 4px #dbffffab,
+    inset 0 -4px #0d58b7;
+  isolation: isolate;
+  overflow: hidden;
+}
+.net-heading:before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: repeating-conic-gradient(from 6deg at 50% 140%, #fff2 0deg 7deg, transparent 7deg 14deg);
+}
+.net-heading h2,
+.net-banner b,
+.net-map b,
+#netHud,
+#netNote,
+.net-close {
+  color: #fffdf0;
+  font: 400 clamp(24px, 4.2vw, 36px)/1.07 var(--label);
+  paint-order: stroke fill;
+  -webkit-text-stroke: 4px #271934;
+  text-shadow: 0 3px #241338;
+}
+.net-close {
+  position: absolute;
+  right: 13px;
+  top: 50%;
+  translate: 0 -53%;
+  font-size: 38px;
+  line-height: 0.75;
+  width: 39px;
+  height: 39px;
+  border: 3px solid #291f38;
+  background: linear-gradient(#ff9274, #ef4242);
+  box-shadow:
+    0 3px #851d36,
+    inset 0 3px #ffd9bf;
+  border-radius: 13px;
+  padding-bottom: 5px;
+}
+.net-body {
+  padding: 18px 24px 23px;
+  display: grid;
+  gap: 15px;
+}
+.net-body h3,
+.net-player b,
+.net-level,
+.net-reward b {
+  font: 400 21px/1.1 var(--label);
+}
+.net-row,
+.net-bottom,
+.net-identity,
+.net-avatars,
+.net-setup,
+.net-player,
+.net-rival,
+.net-value,
+.net-rival small,
+#netHud > div {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  justify-content: center;
+}
+.net-row > * {
+  min-width: 0;
+}
+:is(#arena, .net-ghost) :is(.primary, .quiet) {
+  font-size: 19px;
+  min-height: 44px;
+  padding: 8px 18px;
+  border-radius: 15px;
+  flex: 1;
+}
+.net-body input {
+  font: 650 18px var(--copy);
+  color: var(--ink);
+  width: 100%;
+  border: 2px solid #c29769;
+  border-radius: 13px;
+  box-shadow: inset 0 3px 0 #f1dfbf;
+  background: #fffdf5;
+  padding: 7px 10px;
+  min-width: 0;
+}
+.net-identity label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  text-align: left;
+  white-space: nowrap;
+  font-weight: 700;
+  flex: 1;
+  min-width: 0;
+}
+.net-avatars {
+  gap: 7px;
+}
+.token {
+  width: 47px;
+  height: 47px;
+  border: 2px solid #805338;
+  border-radius: 15px;
+  background: #ffdda0;
+  box-shadow: inset 0 -4px #edac65;
+}
+.token.picked {
+  background: #47bef4;
+  border-color: #263465;
+  box-shadow:
+    inset 0 -4px #1874c8,
+    0 0 0 3px #ffcf39;
+}
+:is(#arena, .net-ghost) .portrait,
+#netHud .portrait,
+:is(#arena, .net-ghost) .relic {
+  display: block;
+  width: 48px;
+  height: 51px;
+  background-size: contain;
+  background-position: center;
+  background-repeat: no-repeat;
+  filter: drop-shadow(0 3px 2px #28112b47);
+  flex: none;
+}
+:is(#arena, .net-ghost) .token .portrait {
+  width: 100%;
+  height: 43px;
+  transform: translateY(-3px);
+}
+.net-banner {
+  flex: 1;
+  position: relative;
+  display: grid;
+  justify-items: center;
+  isolation: isolate;
+  overflow: hidden;
+  background: radial-gradient(ellipse at 50% 30%, #b4ff9b, #16ad9a 59%, #0b6489);
+  border-radius: 20px;
+  box-shadow:
+    inset 0 3px #fff8,
+    inset 0 -6px #12334d57,
+    0 4px #523248;
+  border: 3px solid var(--outline);
+  padding: 3px 0 13px;
+}
+.net-banner.duel {
+  background: radial-gradient(ellipse at 50% 30%, #ffd986, #f35756 56%, #9f276d);
+}
+.net-banner:before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: repeating-conic-gradient(from 6deg at 50% 43%, #fff2 0 9deg, transparent 9deg 18deg);
+}
+.net-banner.picked {
+  box-shadow:
+    inset 0 0 0 4px #ffdf30,
+    inset 0 0 0 6px #fff39a,
+    0 4px #6b4230;
+}
+.net-banner.picked:after {
+  content: '✓';
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  border-radius: 50%;
+  background: #ffdf36;
+  color: #322349;
+  border: 2px solid #422941;
+  font: 900 20px/26px var(--copy);
+  width: 26px;
+}
+.net-banner:hover .net-art {
+  transform: translateY(-3px) rotate(3deg);
+}
+.net-art {
+  display: flex;
+  transition: transform 0.23s;
+  align-items: flex-end;
+  justify-content: center;
+  height: 90px;
+}
+:is(#arena, .net-ghost) .net-art .portrait {
+  height: 88px;
+  width: 75px;
+  transform: rotate(-9deg);
+}
+:is(#arena, .net-ghost) .net-art .portrait + .portrait {
+  transform: rotate(9deg);
+  margin-left: -17px;
+}
+.net-banner b {
+  position: relative;
+  display: block;
+  font-size: 24px;
+}
+.net-banner small {
+  color: white;
+  font-weight: 700;
+  font-size: 15px;
+  display: block;
+  text-shadow: 0 1px 3px #20082c;
+  margin-top: 3px;
+}
+.net-map,
+.net-level {
+  height: 66px;
+  border-radius: 16px;
+  border: 2px solid #50354a;
+  position: relative;
+  display: flex;
+  align-items: center;
+  overflow: hidden;
+}
+.net-map {
+  flex: 1;
+  justify-content: space-between;
+  isolation: isolate;
+  background: #14234c;
+}
+.net-map .world-board {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: -1;
+  opacity: 0.76;
+  background-size: cover;
+  background-position: center;
+}
+.net-map b {
+  font-size: 21px;
+}
+.net-level {
+  padding: 6px 15px;
+  flex-direction: column;
+  justify-content: center;
+  background: #ffdc81;
+  box-shadow:
+    inset 0 -5px #f4ad49,
+    inset 0 3px #fff19d;
+}
+.net-level small {
+  font: 650 15px var(--copy);
+}
+.arrow {
+  font: 400 44px/0.9 var(--label);
+  color: white;
+  text-shadow: 0 3px #29182f;
+  padding: 0 12px 6px;
+}
+.net-copy {
+  font-size: 15px;
+  color: #625166;
+  line-height: 1.26;
+}
+.net-bottom {
+  border-top: 2px solid #e6bf8c;
+  padding-top: 13px;
+  justify-content: space-between;
+}
+.net-bottom .net-row {
+  flex: 1;
+}
+.net-link {
+  color: #28588a;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  font-weight: 700;
+  padding: 8px;
+}
+.net-code {
+  font: 400 32px var(--label);
+  letter-spacing: 0.08em;
+}
+#netCode {
+  text-transform: uppercase;
+  max-width: 175px;
+}
+#netCode::placeholder {
+  text-transform: none;
+}
+.net-player {
+  flex: 1;
+  background: #e5f5ff;
+  border: 2px solid #5685b3;
+  border-radius: 16px;
+  padding: 9px;
+}
+.net-player.team1 {
+  background: #ffdeb0;
+  border-color: #e9853a;
+}
+.net-player span {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  font-size: 15px;
+}
+.net-value {
+  gap: 2px;
+}
+.net-value svg {
+  height: 1.1em;
+}
+.net-attacks,
+.net-columns {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+}
+.net-columns {
+  grid-template-columns: 1fr 1fr;
+}
+.net-columns .net-row {
+  justify-content: space-between;
+  border-top: 1px solid #dfb487;
+  padding: 5px;
+}
+.net-reward {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  border: 2px solid #633652;
+  border-radius: 16px;
+  background: linear-gradient(#fffdf1, #ffe39a);
+  padding: 12px 6px;
+  align-self: stretch;
+  box-shadow: 0 3px #a76e54;
+}
+.net-reward:hover:not(:disabled) {
+  transform: translateY(-3px);
+}
+:is(#arena, .net-ghost) .net-reward :is(.relic, .portrait) {
+  width: 70px;
+  height: 73px;
+}
+:is(#arena, .net-ghost) .net-medal > * {
+  width: 116px;
+  height: 119px;
+  margin: auto;
+}
+#netHud,
+#netNote {
+  font-size: 18px;
+  -webkit-text-stroke: 3px #241338;
+  text-shadow: 0 2px #241338;
+}
+#netNote {
+  top: 14%;
+  left: 50%;
+  translate: -50% 0;
+  max-width: 92vw;
+  width: max-content;
+  text-align: center;
+  padding: 10px 18px;
+  border-radius: 22px;
+  background: #38295be6;
+  pointer-events: none;
+  animation: netFade 0.2s;
+}
+#netHud {
+  position: absolute;
+  z-index: 4;
+  top: calc(var(--top) + var(--round) + 40px);
+  left: 2%;
+  display: grid;
+  gap: 9px;
+  text-align: center;
+}
+.net-rival {
+  background: linear-gradient(#3580ca, #1666ad);
+  border: 2px solid #271934;
+  border-radius: 18px;
+  box-shadow:
+    0 3px #312241,
+    inset 0 2px #fff6;
+  padding: 5px 9px;
+  gap: 4px;
+}
+.net-rival.team1 {
+  background: linear-gradient(#ffb446, #e95b20);
+}
+.net-rival small {
+  gap: 4px;
+  font-size: 0.95em;
+}
+.net-rival span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 11em;
+  white-space: nowrap;
+}
+#netHud .portrait {
+  width: 36px;
+  height: 39px;
+}
+#netHud :is(.quiet, .primary) {
+  font-size: 16px;
+  min-height: 35px;
+  padding: 5px 10px;
+  border-radius: 12px;
+}
+.multiplayer #planning {
+  top: calc(var(--top) + var(--round) + 200px);
+}
+.multiplayer #online,
+.multiplayer #worldsLink,
+.multiplayer #previewWave {
+  display: none !important;
+}
+.in-dialog #netHud {
+  display: none;
+}
+@media (max-aspect-ratio: 1.56/1), (max-width: 1050px) {
+  #online span {
+    display: none;
+  }
+  #online {
+    padding: 0;
+    width: var(--round);
+  }
+  #netHud {
+    font-size: 15px;
+    max-width: 16vw;
+  }
+  #netHud > div {
+    flex-direction: column;
+    gap: 6px;
+  }
+  .net-rival {
+    padding: 6px 2px;
+  }
+  #netHud .portrait {
+    display: none;
+  }
+}
+@media (max-width: 730px) and (orientation: portrait), (max-aspect-ratio: 4/5) {
+  #online {
+    width: var(--round);
+    font-size: calc(var(--round) * 0.54);
+  }
+  .controls:has(#online) {
+    gap: 1vw;
+  }
+  .multiplayer #frame {
+    top: calc(var(--top) + var(--round) * 2 + 77px);
+  }
+  #netHud {
+    top: calc(var(--top) + var(--round) * 2 + 34px);
+    left: 2%;
+    display: flex;
+    width: 96%;
+    max-width: none;
+    gap: 5px;
+    justify-content: center;
+  }
+  #netHud > div {
+    flex-direction: row;
+  }
+  .net-rival {
+    padding: 3px 7px;
+    min-width: 0;
+    border-radius: 11px;
+  }
+  #netHud :is(.quiet, .primary) {
+    font-size: 14px;
+    padding: 4px 7px;
+    white-space: nowrap;
+  }
+  #netHud strong {
+    font-size: 13px;
+    width: 22vw;
+  }
+  .multiplayer #planning {
+    top: var(--boardEnd);
+    left: 3%;
+  }
+  .multiplayer #relicTray {
+    top: var(--boardEnd);
+    right: 3%;
+  }
+}
+@media (max-width: 600px) {
+  :is(#arena, .net-ghost) {
+    padding: 8px;
+  }
+  .net-body {
+    padding: 14px 10px 20px;
+    gap: 12px;
+  }
+  .net-row,
+  .net-identity,
+  .net-setup {
+    gap: 6px;
+  }
+  .net-identity label {
+    font-size: 0;
+    gap: 0;
+  }
+  .net-avatars {
+    gap: 4px;
+  }
+  .token {
+    width: 38px;
+    height: 40px;
+  }
+  :is(#arena, .net-ghost) .token .portrait {
+    height: 35px;
+  }
+  .net-heading {
+    padding: 12px 46px;
+  }
+  .net-banner b,
+  .net-level,
+  .net-map b,
+  .net-body h3,
+  .net-reward b,
+  .net-player b {
+    font-size: 17px;
+  }
+  .net-banner small,
+  .net-copy,
+  .net-player span,
+  .net-reward span {
+    font-size: 13px;
+  }
+  :is(#arena, .net-ghost) .net-art .portrait {
+    width: 53px;
+    height: 68px;
+  }
+  .net-art {
+    height: 70px;
+  }
+  .net-level {
+    padding: 4px 7px;
+  }
+  .arrow {
+    padding: 0 5px 5px;
+  }
+  .net-bottom {
+    display: grid;
+    justify-content: center;
+    gap: 3px;
+  }
+  :is(#arena, .net-ghost) :is(.primary, .quiet) {
+    font-size: 16px;
+    padding: 7px;
+  }
+  .net-player {
+    flex-direction: column;
+    padding: 4px;
+    gap: 3px;
+  }
+  .net-identity input {
+    font-size: 16px;
+  }
+  .net-attacks {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .net-columns {
+    grid-template-columns: 1fr;
+  }
+  :is(#arena, .net-ghost) .net-reward .relic {
+    width: 42px;
+    height: 44px;
+  }
+  .net-reward {
+    padding: 6px 3px;
+  }
+}
+@media (max-height: 520px) and (orientation: landscape) {
+  #netHud {
+    font-size: 13px;
+    top: calc(var(--top) + var(--round) + 22px);
+  }
+  #netHud > div {
+    flex-direction: column;
+    gap: 5px;
+  }
+  #netHud :is(.primary, .quiet) {
+    min-height: 28px;
+    font-size: 13px;
+  }
+  .multiplayer #planning {
+    top: calc(var(--top) + var(--round) + 153px);
+  }
+}
+.net-ghost {
+  pointer-events: none;
+}
+#netHud .net-rival {
+  font-size: inherit;
+}
+#netHud .net-rival > span {
+  display: block;
+}
+#netHud :is(.quiet, .primary) {
+  -webkit-text-stroke: 2px #241338;
+}
+.net-heading h2 {
+  color: #fffdf0;
+}
+@media (max-width: 730px) and (orientation: portrait), (max-aspect-ratio: 4/5) {
+  .multiplayer #netNote {
+    top: auto;
+    bottom: calc(100% - var(--boardEnd) - 66px);
+    font-size: 15px;
+  }
+  #online span {
+    display: block;
+    position: absolute;
+    top: 93%;
+    font-size: 11px;
+    paint-order: stroke fill;
+    -webkit-text-stroke: 2px #241338;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #arena,
+  .net-ghost,
+  #netNote {
+    animation: none;
+  }
+}

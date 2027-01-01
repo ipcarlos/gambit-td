@@ -349,6 +349,10 @@ export class Stage {
   }
   // Reserve the level-three silhouette from the first click. Promotion,
   // recoil and hovering must not move action buttons out from under a finger.
+  ping(cell) {
+    this.pulse(at(cell, 0.09), cell.me ? 0xff8c1f : 0x1defff, 1.3);
+    this.burst(at(cell, 0.26), 0xffed56, 18);
+  }
   pieceBox(t) {
     const height = crests[t.type] * ALLY_SCALE + 0.071;
     const bottom = at(t, 0);
@@ -733,7 +737,15 @@ export class Stage {
         r = root.scale.x;
       fx.floor(x, 0.01, z + 0.013, 0.58 * r, shadowMat.color, 0.91, true);
       if (this.software) fx.floor(x + 0.26, 0.007, z + 0.21, 0.65 * r, penumbra, 0.31, true);
-      fx.floor(x, 0.013, z, 0.5 * r, tint, (t.links.size ? 0.88 : 0.67) + idle * 0.13);
+      if (this.game.teams) tint.set(t.owner ? 0xff750a : 0x008aff);
+      fx.floor(
+        x,
+        0.013,
+        z,
+        (this.game.teams ? 0.69 : 0.5) * r,
+        tint,
+        (t.links.size ? 0.88 : 0.67) + idle * 0.13,
+      );
       fx.flare(x, 0.2, z + 0.05, 0.62 * r, tint, 0.24 + 0.26 * k + 0.08 * idle);
       if (promotion > 0) {
         for (let i = 0; i < 5; i++) {

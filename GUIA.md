@@ -112,3 +112,15 @@ Se necesita Node.js reciente con npm para recompilar. Desde esta carpeta, ejecut
 - [src/main.js](src/main.js), [src/ui.js](src/ui.js) y [src/ui.css](src/ui.css) gestionan los controles y la interfaz.
 - [Diseño e investigación](DISENO.md) explica las decisiones y las fuentes. [Arte](ARTE.md) recoge los recursos generados y sus créditos.
 
+
+## Jugar online
+
+Abre **Online** y elige nombre, pieza, mundo y dificultad. Crea una sala y comparte el enlace o el código de seis caracteres. También puedes buscar pareja con tus mismos ajustes. La opción de espectador tiene su propio enlace de solo lectura.
+
+- **Alianza de Reyes**. Cada jugador empieza con 140 de oro. Las dos defensas comparten vidas, botín, sinergias, hielo y reliquias. Las bases azules y naranjas identifican al dueño. Puedes señalar una casilla, pasar 20 de oro o tocar una pieza ajena y después una tuya para proponer un enroque. El otro jugador debe aceptarlo. El azul activa Furia y el naranja activa Escudo una vez por oleada. Se aplica el menor de los dos votos de velocidad.
+- **Duelo de Reyes**. Cada jugador empieza con 220 de oro. Tienes un minuto para la primera preparación y medio minuto para las siguientes. Si ambos pulsáis Listo, la oleada empieza antes. En cada preparación puedes enviar un grupo de refuerzos. Aparecerá a mitad del ataque y aumentará tu ingreso por ronda hasta un máximo de 40. Puedes observar la defensa rival. La velocidad es fija a 2×.
+- **Copa de Reyes**. Comparte el código con tres amigos. Al llenarse el cuadro empiezan dos semifinales. Al terminar pulsa Volver a la copa para seguir la otra partida o disputar la final. Un empate se decide por daño y después por orden de entrada.
+
+Si el juego pierde la conexión, abre el mismo enlace desde el mismo perfil del navegador. La partida espera tras nueve segundos y termina a los 90 segundos de desconexión. El menú de sala deja el combate en marcha. Al ganar juntos la oleada 30 podéis elegir infinito. En duelo comienza la muerte súbita. Ambos jugadores pueden pedir revancha al terminar una partida normal.
+
+El perfil online pertenece al navegador y al dominio en el que juegas. Cambiar de navegador, borrar los datos del sitio o pasar de GitHub Pages al dominio principal crea otra identidad. La campaña individual y sus copias siguen siendo independientes.

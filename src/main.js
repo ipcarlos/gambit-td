@@ -1,4 +1,5 @@
 import { Game, KEYS, TYPES, GIFTS, PAIRS, MAPS, WAVES, FOES, sees, links, inside, wave } from './game.js';
+import { Online } from './online.js';
 import { DailyRecord, today } from './daily.js';
 import { Journal, storage } from './journal.js';
 import { Backups } from './backups.js';
@@ -69,7 +70,34 @@ try {
   throw error;
 }
 stage.motion = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0.12 : 1;
+const net = new Online({
+  reset,
+  ping: (cell) => stage.ping(cell),
+  sync(next, fresh, changed, pace) {
+    speed = pace;
+    if (fresh) {
+      show('');
+      setSurvey(false);
+      game = next;
+      bosses.replaceChildren();
+      bossNodes.clear();
+      stage.setup(game);
+      layoutPreview();
+      fx.replaceWorld();
+      $('#pause').innerHTML =
+        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M4 5h16M4 12h16M4 19h16"/></svg>';
+      $('#pause').title = 'Sala online';
+      $('#pause').setAttribute('aria-label', 'Sala online');
+    }
+    if (changed && mode) show('');
+    if (changed || (chosen && (!game.towers.includes(chosen) || chosen.owner !== net.room.me))) reset();
+    processEvents();
+    refreshHud();
+    refreshSurvey();
+  },
+});
 const persist = () => {
+  if (net.active) return;
   const book = game.challenge ? daily : journal;
   const first = book.persistent;
   book.save(game);
@@ -240,17 +268,24 @@ function refreshHud() {
   if ($('#speed').textContent !== speed + '×') $('#speed').textContent = speed + '×';
   const combat = game.phase === 'fight';
   document.body.classList.toggle('combat', combat);
-  const a = dailyMode
-    ? combat
-      ? 'Recolocar'
-      : 'Probar defensa'
-    : combat
-      ? game.frozen > 0
-        ? 'Hielo · ' + Math.ceil(game.frozen) + ' s'
-        : game.spell
-          ? 'Congelar'
-          : 'Hielo usado'
-      : 'Iniciar oleada';
+  const a =
+    net.active && net.readonly
+      ? 'Espectador'
+      : net.active && !combat
+        ? net.room.players[net.room.me].ready
+          ? 'Cancelar'
+          : '¡Listo!'
+        : dailyMode
+          ? combat
+            ? 'Recolocar'
+            : 'Probar defensa'
+          : combat
+            ? game.frozen > 0
+              ? 'Hielo · ' + Math.ceil(game.frozen) + ' s'
+              : game.spell
+                ? 'Congelar'
+                : 'Hielo usado'
+            : 'Iniciar oleada';
   if (a !== lastAction) {
     action.innerHTML = icon(combat ? (dailyMode ? 'reload' : 'frost') : 'play') + a;
     action.classList.toggle('ice', combat && !dailyMode);
@@ -266,7 +301,11 @@ function refreshHud() {
     lastAction = a;
   }
   action.disabled = combat && !game.spell && !dailyMode;
-  hand.inert = !!mode || (dailyMode && combat);
+  if (net.active) {
+    action.disabled ||= net.readonly;
+    action.title = a;
+  }
+  hand.inert = !!mode || (dailyMode && combat) || !!(net.active && net.readonly);
   if (combat)
     $('#progress span').style.width = 100 * (1 - (game.queue.length + game.units.length) / game.count) + '%';
   for (const [i, card] of cards.entries()) {
@@ -434,6 +473,7 @@ function reset() {
 }
 let returnToPause = false;
 function show(next) {
+  if (net.active && ['pause', 'maps'].includes(next)) return net.open();
   if (next !== 'backups') backups.clear();
   if (!game.challenge && next === 'maps' && daily.quest.day !== today()) daily = new DailyRecord(storage);
   if (game.challenge && next === 'maps') next = 'brief';
@@ -519,6 +559,11 @@ function switchGame(next, pace = 1) {
   processEvents();
 }
 function select(type) {
+  if (net.active && net.readonly) return;
+  if (net.active && net.intent) {
+    net.intent = '';
+    net.renderBar();
+  }
   if (mode || !game.mutable) return;
   if (build?.type === type && !build.id) {
     reset();
@@ -576,6 +621,10 @@ function processEvents() {
   else refreshHud();
 }
 function play() {
+  if (net.active && !mode) {
+    if (!net.readonly) net.send(game.phase === 'fight' ? 'freeze' : 'ready');
+    return;
+  }
   if (mode) return;
   if (game.phase === 'fight') {
     if (game.challenge) {
@@ -597,6 +646,13 @@ function play() {
   processEvents();
 }
 function cycleSpeed() {
+  if (net.active) {
+    if (net.room.mode === 'duel' || net.readonly) return net.note('Velocidad fija en duelo · 2×');
+    net.note(
+      'Tu voto · ' + ((net.room.players[net.room.me].pace % 3) + 1) + '×. Se aplica el menor de los dos.',
+    );
+    return net.send('pace');
+  }
   speed = speed === 3 ? 1 : speed + 1;
   refreshHud();
 }
@@ -608,6 +664,7 @@ function pick(p, repeat = false) {
   }
   cell = p;
   const t = game.at(p.x, p.y);
+  if (net.active && net.pick(p, t)) return;
   if (build) {
     if (!game.free(p.x, p.y)) {
       if (build === t) {
@@ -619,6 +676,11 @@ function pick(p, repeat = false) {
     }
     const type = build.type;
     const wasMove = !!build.id;
+    if (net.active) {
+      net.send(wasMove ? 'move' : 'place', { x: p.x, y: p.y, kind: type, id: build.id });
+      reset();
+      return;
+    }
     const ok = wasMove ? game.move(build, p.x, p.y) : game.place(type, p.x, p.y);
     if (!ok) {
       notice('No hay oro suficiente.');
@@ -643,6 +705,16 @@ function pick(p, repeat = false) {
   }
 }
 function command(cmd) {
+  if (net.active) {
+    if (['sell', 'upgrade', 'priority'].includes(cmd)) {
+      if (chosen && !mode && !net.readonly) net.send(cmd, { id: chosen.id });
+      return;
+    }
+    if (
+      !['survey', 'guide', 'wave', 'pieces', 'gifts', 'pairs', 'maps', 'pause', 'move', 'close'].includes(cmd)
+    )
+      return;
+  }
   if (cmd === 'backups' && !game.challenge && ['pause', 'backups'].includes(mode)) {
     backups.clear();
     show('backups');
@@ -951,12 +1023,22 @@ document.addEventListener('click', (ev) => {
   }
 });
 document.addEventListener('keydown', (ev) => {
+  if (net.locked) {
+    if (ev.key === 'Escape') net.click('close');
+    if (ev.key === 'Enter' && ev.target.id === 'netCode') net.click('join');
+    return;
+  }
   if (ev.metaKey || ev.altKey || ev.ctrlKey) return;
   const k = ev.key.toLowerCase();
   if (ev.repeat && !k.startsWith('arrow')) return;
   audio.open();
   if (k === 'escape') {
     ev.preventDefault();
+    if (net.active && net.intent) {
+      net.intent = '';
+      net.renderBar();
+      return;
+    }
     if (mode || chosen || build) close();
     else show('pause');
     return;
@@ -1026,7 +1108,7 @@ window.addEventListener('resize', () => {
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) {
     audio.hide();
-    if (!mode && game.phase === 'fight') show('pause');
+    if (!net.active && !mode && game.phase === 'fight') show('pause');
   } else if (audio.ctx) audio.open();
 });
 document.fonts.ready.then(() => {
@@ -1042,7 +1124,10 @@ const step = 1 / 60;
 function loop(now) {
   const dt = Math.max(0, Math.min(0.125, (now - last) / 1000));
   last = now;
-  if (!mode) {
+  if (net.active) {
+    net.frame(dt);
+    stage.draw(dt, speed);
+  } else if (!mode && !net.locked) {
     if (game.phase === 'fight') {
       accum += dt * speed;
       while (accum >= step && game.phase === 'fight') {
@@ -1061,6 +1146,8 @@ function loop(now) {
   requestAnimationFrame(loop);
 }
 stage.draw(0);
+if (location.hash === '#online') net.open();
+else net.boot();
 const arrival = $('#arrival');
 fx.animate(arrival, [{ opacity: 1 }, { opacity: 0 }], 285, 0, 'ease-out', () => arrival.remove());
 fx.deal(document.querySelectorAll('header > *,#hand .card,#action'), 43, 35);

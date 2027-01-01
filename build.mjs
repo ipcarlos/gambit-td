@@ -17,7 +17,15 @@ async function compile() {
     loader: { '.mp3': 'dataurl' },
     legalComments: 'inline',
   });
-  const sheets = ['ui', 'styles/pieces', 'styles/rewards', 'styles/pause', 'styles/atlas', 'styles/handbook'];
+  const sheets = [
+    'ui',
+    'styles/pieces',
+    'styles/rewards',
+    'styles/pause',
+    'styles/atlas',
+    'styles/handbook',
+    'styles/online',
+  ];
   let css = (await Promise.all(sheets.map((s) => readFile('src/' + s + '.css', 'utf8')))).join('\n');
   for (const [full, path] of css.matchAll(/url\(['"]?([^'")]+)['"]?\)/g)) {
     const mime = path.endsWith('.woff2') ? 'font/woff2' : 'image/webp';
